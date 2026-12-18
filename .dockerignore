@@ -1,0 +1,12 @@
+**/node_modules
+**/dist
+**/.vite
+**/*.log
+.git
+.github
+docs
+private
+local
+*.md
+!web/**/*.md
+.env

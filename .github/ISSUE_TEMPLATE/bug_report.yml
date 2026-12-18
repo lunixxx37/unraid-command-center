@@ -1,0 +1,84 @@
+name: Bug report
+description: Something does not work as expected.
+labels: ["bug", "needs triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting! Please search [existing issues](https://github.com/lunixxx37/unraid-command-center/issues) first.
+        **Remove private data** (public IPs, domains, tokens, e-mail addresses) from logs and screenshots.
+        Security vulnerabilities must be reported privately — see [SECURITY.md](https://github.com/lunixxx37/unraid-command-center/blob/main/SECURITY.md).
+  - type: textarea
+    id: description
+    attributes:
+      label: Description
+      description: What happened?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open …
+        2. Click …
+        3. See …
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behavior
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual behavior
+      description: Include screenshots if helpful.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Unraid Command Center version
+      description: Image tag or version shown on the sign-in page / Settings › About.
+      placeholder: "0.1.0"
+    validations:
+      required: true
+  - type: input
+    id: unraid
+    attributes:
+      label: Unraid version
+      placeholder: "7.3.1"
+    validations:
+      required: true
+  - type: dropdown
+    id: install
+    attributes:
+      label: Installation method
+      options:
+        - docker compose
+        - Unraid templates
+        - built from source
+    validations:
+      required: true
+  - type: textarea
+    id: environment
+    attributes:
+      label: Hardware and Docker information
+      description: CPU (Intel/AMD, model), GPU, storage layout, number of containers/VMs, output of `docker compose ps`.
+      render: text
+  - type: textarea
+    id: logs
+    attributes:
+      label: Relevant logs
+      description: "`docker logs --tail 200 cc-app` and, if relevant, `docker logs --tail 100 cc-agent`."
+      render: text
+  - type: checkboxes
+    id: privacy
+    attributes:
+      label: Privacy
+      options:
+        - label: I removed private information from the logs and screenshots above.
+          required: true

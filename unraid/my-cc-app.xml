@@ -1,0 +1,46 @@
+<?xml version="1.0"?>
+<!--
+  Unraid Command Center – Docker template (alternative to docker-compose).
+  docker-compose is the recommended installation because three containers and two networks belong together.
+  Template route (see docs/unraid-setup.md):
+    1. docker network create cc-net
+    2. mkdir -p /mnt/user/appdata/unraid-command-center/data/agent && chown -R 99:99 /mnt/user/appdata/unraid-command-center/data
+    3. Copy my-cc-socket-proxy.xml, my-cc-agent.xml and my-cc-app.xml to /boot/config/plugins/dockerMan/templates-user/
+       and add them in this order (Docker › Add Container › Template).
+  Limitation: templates support one network per container, so the socket proxy shares cc-net with the app and the agent.
+-->
+<Container version="2">
+  <Name>cc-app</Name>
+  <Repository>ghcr.io/lunixxx37/unraid-command-center:latest</Repository>
+  <Registry>https://github.com/lunixxx37/unraid-command-center/pkgs/container/unraid-command-center</Registry>
+  <Network>cc-net</Network>
+  <MyIP/>
+  <Shell>sh</Shell>
+  <Privileged>false</Privileged>
+  <Support>https://github.com/lunixxx37/unraid-command-center/discussions</Support>
+  <Project>https://github.com/lunixxx37/unraid-command-center</Project>
+  <Overview>Unraid Command Center: real-time monitoring dashboard for hardware, storage, network, Docker, VMs, logs, Geo-IP access, security and alerts. Reads host data read-only and talks to Docker only through cc-socket-proxy.</Overview>
+  <Category>Tools: Status:Beta</Category>
+  <WebUI>http://[IP]:[PORT:8765]/</WebUI>
+  <TemplateURL>https://raw.githubusercontent.com/lunixxx37/unraid-command-center/main/unraid/my-cc-app.xml</TemplateURL>
+  <Icon/>
+  <ExtraParams>--user 99:99 --cap-drop ALL --security-opt no-new-privileges:true --read-only --tmpfs /tmp:size=64m --memory 768m --memory-swap 768m --pids-limit 256 --restart unless-stopped --log-opt max-size=10m --log-opt max-file=3 --health-cmd "wget -qO- http://127.0.0.1:8765/api/health" --health-interval 30s</ExtraParams>
+  <PostArgs/>
+  <CPUset/>
+  <Requires>Containers cc-socket-proxy and cc-agent on the network cc-net. The data directory must be owned by 99:99.</Requires>
+  <Config Name="WebUI port" Target="8765" Default="8765" Mode="tcp" Description="Dashboard port" Type="Port" Display="always" Required="true" Mask="false">8765</Config>
+  <Config Name="Data" Target="/data" Default="/mnt/user/appdata/unraid-command-center/data" Mode="rw" Description="Database, Geo-IP database and keys (owner 99:99)" Type="Path" Display="always" Required="true" Mask="false">/mnt/user/appdata/unraid-command-center/data</Config>
+  <Config Name="Host /proc" Target="/host/proc" Default="/proc" Mode="ro" Description="Network interfaces and connections per namespace" Type="Path" Display="advanced" Required="true" Mask="false">/proc</Config>
+  <Config Name="Host cgroups" Target="/host/cgroup" Default="/sys/fs/cgroup" Mode="ro" Description="CPU/RAM/IO per container and VM" Type="Path" Display="advanced" Required="true" Mask="false">/sys/fs/cgroup</Config>
+  <Config Name="emhttp" Target="/host/emhttp" Default="/var/local/emhttp" Mode="ro" Description="Unraid disk, array and SMART status" Type="Path" Display="advanced" Required="true" Mask="false">/var/local/emhttp</Config>
+  <Config Name="Syslog directory" Target="/host/syslog" Default="/var/log" Mode="ro" Description="Directory containing the syslog file (use the persistent syslog location if configured)" Type="Path" Display="always" Required="true" Mask="false">/var/log</Config>
+  <Config Name="NPM logs" Target="/host/npm/log" Default="" Mode="ro" Description="Optional: Nginx Proxy Manager log directory" Type="Path" Display="always" Required="false" Mask="false"></Config>
+  <Config Name="NPM proxy hosts" Target="/host/npm/proxy_host" Default="" Mode="ro" Description="Optional: Nginx Proxy Manager nginx/proxy_host directory" Type="Path" Display="always" Required="false" Mask="false"></Config>
+  <Config Name="Notifications" Target="/host/notifications" Default="/tmp/notifications" Mode="ro" Description="Unraid notifications" Type="Path" Display="advanced" Required="false" Mask="false">/tmp/notifications</Config>
+  <Config Name="libvirt" Target="/host/libvirt" Default="/var/run/libvirt" Mode="ro" Description="VM status; only the read-only socket is reachable for uid/gid 99" Type="Path" Display="advanced" Required="false" Mask="false">/var/run/libvirt</Config>
+  <Config Name="Time zone" Target="TZ" Default="Etc/UTC" Mode="" Description="Time zone (also places the server on the Geo Map)" Type="Variable" Display="always" Required="false" Mask="false">Etc/UTC</Config>
+  <Config Name="Allow public access" Target="CC_ALLOW_PUBLIC" Default="false" Mode="" Description="Default false: LAN only" Type="Variable" Display="advanced" Required="false" Mask="false">false</Config>
+  <Config Name="Tunnel addresses" Target="CC_TUNNEL_IPS" Default="" Mode="" Description="Optional: addresses of a tunnel/NAT in front of the reverse proxy" Type="Variable" Display="advanced" Required="false" Mask="false"></Config>
+  <Config Name="Docker proxy" Target="CC_DOCKER" Default="http://cc-socket-proxy:2375" Mode="" Description="" Type="Variable" Display="advanced" Required="true" Mask="false">http://cc-socket-proxy:2375</Config>
+  <Config Name="Agent" Target="CC_AGENT" Default="http://cc-agent:8766" Mode="" Description="" Type="Variable" Display="advanced" Required="true" Mask="false">http://cc-agent:8766</Config>
+</Container>

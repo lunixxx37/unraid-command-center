@@ -1,0 +1,27 @@
+<?xml version="1.0"?>
+<!-- Filtered Docker API for the Unraid Command Center. See my-cc-app.xml. -->
+<Container version="2">
+  <Name>cc-socket-proxy</Name>
+  <Repository>lscr.io/linuxserver/socket-proxy:latest</Repository>
+  <Registry>https://github.com/linuxserver/docker-socket-proxy</Registry>
+  <Network>cc-net</Network>
+  <Privileged>false</Privileged>
+  <Support>https://github.com/lunixxx37/unraid-command-center/discussions</Support>
+  <Project>https://github.com/linuxserver/docker-socket-proxy</Project>
+  <Overview>Docker socket proxy for the Unraid Command Center: read access, logs and start/stop/restart only. exec, create, delete, images and volumes are blocked.</Overview>
+  <Category>Tools:</Category>
+  <TemplateURL>https://raw.githubusercontent.com/lunixxx37/unraid-command-center/main/unraid/my-cc-socket-proxy.xml</TemplateURL>
+  <ExtraParams>--read-only --tmpfs /run --security-opt no-new-privileges:true --memory 64m --memory-swap 64m --restart unless-stopped --log-opt max-size=10m --log-opt max-file=3</ExtraParams>
+  <CPUset/>
+  <Config Name="Docker socket" Target="/var/run/docker.sock" Default="/var/run/docker.sock" Mode="ro" Description="" Type="Path" Display="advanced" Required="true" Mask="false">/var/run/docker.sock</Config>
+  <Config Name="CONTAINERS" Target="CONTAINERS" Default="1" Mode="" Description="" Type="Variable" Display="advanced" Required="true" Mask="false">1</Config>
+  <Config Name="EVENTS" Target="EVENTS" Default="1" Mode="" Description="" Type="Variable" Display="advanced" Required="true" Mask="false">1</Config>
+  <Config Name="INFO" Target="INFO" Default="1" Mode="" Description="" Type="Variable" Display="advanced" Required="true" Mask="false">1</Config>
+  <Config Name="PING" Target="PING" Default="1" Mode="" Description="" Type="Variable" Display="advanced" Required="true" Mask="false">1</Config>
+  <Config Name="VERSION" Target="VERSION" Default="1" Mode="" Description="" Type="Variable" Display="advanced" Required="true" Mask="false">1</Config>
+  <Config Name="ALLOW_LOGS" Target="ALLOW_LOGS" Default="1" Mode="" Description="" Type="Variable" Display="advanced" Required="true" Mask="false">1</Config>
+  <Config Name="ALLOW_START" Target="ALLOW_START" Default="1" Mode="" Description="" Type="Variable" Display="advanced" Required="true" Mask="false">1</Config>
+  <Config Name="ALLOW_STOP" Target="ALLOW_STOP" Default="1" Mode="" Description="" Type="Variable" Display="advanced" Required="true" Mask="false">1</Config>
+  <Config Name="ALLOW_RESTARTS" Target="ALLOW_RESTARTS" Default="1" Mode="" Description="" Type="Variable" Display="advanced" Required="true" Mask="false">1</Config>
+  <Config Name="POST" Target="POST" Default="0" Mode="" Description="" Type="Variable" Display="advanced" Required="true" Mask="false">0</Config>
+</Container>

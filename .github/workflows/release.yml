@@ -1,0 +1,49 @@
+name: Release
+
+on:
+  push:
+    tags: ["v*.*.*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    name: Create GitHub release
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Extract release notes from CHANGELOG.md
+        id: notes
+        run: |
+          VERSION="${GITHUB_REF_NAME#v}"
+          awk -v v="$VERSION" '
+            $0 ~ "^## \\[" v "\\]" { found=1; next }
+            found && /^## \[/ { exit }
+            found { print }
+          ' CHANGELOG.md > notes.md
+          if [ ! -s notes.md ]; then
+            echo "No changelog section for $VERSION" >&2
+            exit 1
+          fi
+          {
+            echo
+            echo "## Docker image"
+            echo
+            echo '```'
+            echo "ghcr.io/${GITHUB_REPOSITORY_OWNER}/unraid-command-center:${VERSION}"
+            echo '```'
+            echo
+            echo "Installation: https://github.com/${GITHUB_REPOSITORY}/blob/${GITHUB_REF_NAME}/docs/installation.md"
+          } >> notes.md
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+      - name: Create release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          VERSION="${{ steps.notes.outputs.version }}"
+          PRERELEASE=""
+          case "$VERSION" in
+            0.*|*-*) PRERELEASE="--prerelease" ;;
+          esac
+          gh release create "$GITHUB_REF_NAME" --title "Unraid Command Center ${VERSION}" --notes-file notes.md $PRERELEASE --verify-tag

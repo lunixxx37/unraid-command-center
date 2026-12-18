@@ -1,0 +1,11 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Questions and help
+    url: https://github.com/lunixxx37/unraid-command-center/discussions/categories/q-a
+    about: Ask questions about installation and usage in Discussions.
+  - name: Ideas and feedback
+    url: https://github.com/lunixxx37/unraid-command-center/discussions/categories/ideas
+    about: Share ideas and discuss them with the community.
+  - name: Report a security vulnerability
+    url: https://github.com/lunixxx37/unraid-command-center/security/advisories/new
+    about: Please report security issues privately.

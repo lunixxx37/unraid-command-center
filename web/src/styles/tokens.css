@@ -1,0 +1,665 @@
+/* ==========================================================================
+   Unraid Command Center – design tokens "LEITSTAND"
+   Binding source of all colours, dimensions, typefaces and motion values.
+   Description and rules: design-system.md
+
+   Include (src/styles/index.css):
+     @import "tailwindcss";
+     @import "./design-tokens.css";
+
+   Structure:
+     1. :root                → dark (default)
+     2. [data-theme="light"] → light
+     3. Density, wall display, reduced motion
+     4. @theme inline        → mapping to Tailwind v4 utilities
+     5. Base utilities (hatching, measuring grid, figures)
+
+   Rule: components use these tokens exclusively. No hex values and no
+   Tailwind default colours (slate-800 etc.) in component code.
+   ========================================================================== */
+
+:root {
+  color-scheme: dark;
+
+  /* ---- 1.1 Background layers (deep to high) --------------------------- */
+  --cc-bg-0: #06090e;          /* canvas behind the app, login background */
+  --cc-bg-1: #090d13;          /* app background (content area) */
+  --cc-bg-2: #0c1118;          /* sunken: table header, input fields, plot */
+  --cc-surface-1: #0f151d;     /* panel / card */
+  --cc-surface-2: #141b25;     /* raised: hover, active row, tile inside a panel */
+  --cc-surface-3: #1a2330;     /* popover, menu, tooltip, dialog */
+  --cc-glass: rgb(15 21 29 / 0.72);       /* only with --cc-blur (rules: design-system §4.5) */
+  --cc-glass-strong: rgb(12 17 24 / 0.86);
+  --cc-scrim: rgb(3 5 9 / 0.62);          /* dimming behind dialog/drawer */
+
+  /* ---- 1.2 Lines ------------------------------------------------------ */
+  --cc-line-1: rgb(150 175 210 / 0.09);   /* hairline: panel border, table row */
+  --cc-line-2: rgb(150 175 210 / 0.15);   /* divider, input field, axis */
+  --cc-line-3: rgb(150 175 210 / 0.26);   /* emphasised: hover border, crosshair */
+  --cc-line-accent: rgb(79 216 235 / 0.45);
+  --cc-grid: rgb(150 175 210 / 0.07);     /* chart grid */
+
+  /* ---- 1.3 Text ------------------------------------------------------- */
+  --cc-text-1: #e9eef5;        /* values, headings              (15.6:1 on surface-1) */
+  --cc-text-2: #aab5c5;        /* body text, table cells        ( 8.7:1) */
+  --cc-text-3: #7c899b;        /* labels, units, axes           ( 5.0:1) */
+  --cc-text-4: #566173;        /* disabled, placeholder – never for information */
+  --cc-text-on-accent: #04141a;
+
+  /* ---- 1.4 Accent "Signal" (live data, selection, focus) -------------- */
+  --cc-accent: #4fd8eb;
+  --cc-accent-strong: #86e8f5;
+  --cc-accent-text: #6fe0f0;   /* accent as a text colour */
+  --cc-accent-bg: rgb(79 216 235 / 0.12);
+  --cc-accent-bg-strong: rgb(79 216 235 / 0.2);
+
+  /* ---- 1.5 Status (each: solid, text, surface, line) ------------------ */
+  --cc-ok: #3dd68c;
+  --cc-ok-text: #5fe0a3;
+  --cc-ok-bg: rgb(61 214 140 / 0.11);
+  --cc-ok-line: rgb(61 214 140 / 0.34);
+
+  --cc-warn: #f2b544;
+  --cc-warn-text: #f5c468;
+  --cc-warn-bg: rgb(242 181 68 / 0.12);
+  --cc-warn-line: rgb(242 181 68 / 0.36);
+
+  --cc-crit: #ff5d6e;
+  --cc-crit-text: #ff7f8c;
+  --cc-crit-bg: rgb(255 93 110 / 0.13);
+  --cc-crit-line: rgb(255 93 110 / 0.4);
+
+  --cc-info: #7aa2ff;
+  --cc-info-text: #97b6ff;
+  --cc-info-bg: rgb(122 162 255 / 0.12);
+  --cc-info-line: rgb(122 162 255 / 0.36);
+
+  --cc-off: #7c899b;           /* stopped, off, unknown */
+  --cc-off-text: #9aa6b6;
+  --cc-off-bg: rgb(124 137 155 / 0.12);
+  --cc-off-line: rgb(124 137 155 / 0.3);
+
+  /* "unavailable": hatching instead of colour */
+  --cc-na-hatch: rgb(150 175 210 / 0.13);
+  --cc-na-hatch-strong: rgb(150 175 210 / 0.24);
+  --cc-na-bg: rgb(150 175 210 / 0.035);
+
+  /* ---- 1.6 Chart series (fixed order, fixed meanings) ----------------- */
+  --cc-series-1: #4fd8eb;   /* cyan    – download / receive / main series */
+  --cc-series-2: #a78bfa;   /* violet  – upload / send / direct connection */
+  --cc-series-3: #f59e6c;   /* apricot – VMs */
+  --cc-series-4: #6ee7a8;   /* mint    – containers */
+  --cc-series-5: #f472b6;   /* pink    – outbound connections (map) */
+  --cc-series-6: #7aa2ff;   /* blue    – cache / buffers */
+  --cc-series-7: #e5d06b;   /* sand */
+  --cc-series-8: #5ec4b6;   /* teal    – ZFS ARC */
+  --cc-series-9: #ff8a7a;   /* coral */
+  --cc-series-10: #9fb3c8;  /* slate   – "others", host */
+  --cc-series-area-opacity: 0.16;   /* area fill at the top; 0 at the bottom */
+
+  /* ---- 1.7 Heatmap scales --------------------------------------------- */
+  /* Utilisation 0–100 % in 7 steps (sequential, one colour family) */
+  --cc-heat-0: #111a25;   /*   0–5 %  */
+  --cc-heat-1: #123040;   /*   5–20 % */
+  --cc-heat-2: #13495d;   /*  20–35 % */
+  --cc-heat-3: #16667d;   /*  35–50 % */
+  --cc-heat-4: #1d8aa2;   /*  50–70 % */
+  --cc-heat-5: #35b4cb;   /*  70–90 % */
+  --cc-heat-6: #86e8f5;   /*  90–100 % */
+  /* Temperature in 5 steps (cool → hot); boundaries per sensor kind in design-system §2.5 */
+  --cc-temp-0: #4f8fd6;
+  --cc-temp-1: #46bfae;
+  --cc-temp-2: #9ccc5e;
+  --cc-temp-3: #f2b544;
+  --cc-temp-4: #ff5d6e;
+
+  /* ---- 1.8 Map (Geo Map) ---------------------------------------------- */
+  --cc-map-ocean: transparent;
+  --cc-map-land: rgb(150 175 210 / 0.07);
+  --cc-map-land-hover: rgb(150 175 210 / 0.14);
+  --cc-map-border: rgb(150 175 210 / 0.16);
+  --cc-map-dot: rgb(150 175 210 / 0.42);
+  --cc-map-http: var(--cc-series-1);       /* (a) HTTP through the reverse proxy */
+  --cc-map-direct: var(--cc-series-2);     /* (b) direct network connection */
+  --cc-map-approx: #9fb3c8;                /* (c) approximate / assumed */
+  --cc-map-outbound: var(--cc-series-5);   /* (e) outbound connection: triangle, dash-dot line */
+  --cc-map-server: #e9eef5;
+
+  /* ---- 1.9 Shadows and glows ------------------------------------------ */
+  --cc-shadow-panel: inset 0 1px 0 rgb(255 255 255 / 0.035), 0 1px 2px rgb(0 0 0 / 0.35);
+  --cc-shadow-raised: 0 6px 18px -6px rgb(0 0 0 / 0.55);
+  --cc-shadow-popover: 0 12px 32px -8px rgb(0 0 0 / 0.7), 0 0 0 1px var(--cc-line-2);
+  --cc-shadow-dialog: 0 32px 80px -16px rgb(0 0 0 / 0.8), 0 0 0 1px var(--cc-line-2);
+  --cc-glow-accent: 0 0 0 1px rgb(79 216 235 / 0.4), 0 0 18px -4px rgb(79 216 235 / 0.45);
+  --cc-glow-crit: 0 0 0 1px rgb(255 93 110 / 0.45), 0 0 18px -4px rgb(255 93 110 / 0.5);
+  --cc-glow-warn: 0 0 0 1px rgb(242 181 68 / 0.4), 0 0 16px -6px rgb(242 181 68 / 0.4);
+  --cc-focus-ring: 0 0 0 2px var(--cc-bg-1), 0 0 0 4px var(--cc-accent);
+
+  /* App background: measuring grid + two very faint light fields */
+  --cc-raster-dot: rgb(150 175 210 / 0.055);
+  --cc-ambient-1: rgb(79 216 235 / 0.055);
+  --cc-ambient-2: rgb(122 162 255 / 0.04);
+
+  /* ---- 1.10 Glass ----------------------------------------------------- */
+  --cc-blur: 16px;
+  --cc-blur-strong: 24px;
+  --cc-saturate: 140%;
+
+  /* ---- 1.11 Type ------------------------------------------------------ */
+  --cc-font-sans: "Geist Variable", "Geist", "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
+  --cc-font-mono: "Geist Mono Variable", "Geist Mono", "Cascadia Mono", "SF Mono", ui-monospace, Consolas, "Liberation Mono", monospace;
+
+  --cc-text-2xs: 0.6875rem;  --cc-lh-2xs: 1rem;      /* 11/16 micro label (uppercase) */
+  --cc-text-xs: 0.75rem;     --cc-lh-xs: 1rem;       /* 12/16 units, axes, badges */
+  --cc-text-sm: 0.8125rem;   --cc-lh-sm: 1.125rem;   /* 13/18 dense tables, logs */
+  --cc-text-base: 0.875rem;  --cc-lh-base: 1.25rem;  /* 14/20 body text */
+  --cc-text-md: 1rem;        --cc-lh-md: 1.5rem;     /* 16/24 panel emphasis */
+  --cc-text-lg: 1.25rem;     --cc-lh-lg: 1.75rem;    /* 20/28 page title */
+  --cc-text-xl: 1.5rem;      --cc-lh-xl: 1.75rem;    /* 24/28 small KPI */
+  --cc-text-2xl: 2rem;       --cc-lh-2xl: 2.25rem;   /* 32/36 KPI */
+  --cc-text-3xl: 2.75rem;    --cc-lh-3xl: 3rem;      /* 44/48 hero value */
+  --cc-text-4xl: 4rem;       --cc-lh-4xl: 4rem;      /* 64/64 wall display */
+
+  --cc-weight-regular: 400;
+  --cc-weight-medium: 500;
+  --cc-weight-semibold: 600;
+  --cc-tracking-label: 0.07em;   /* uppercase labels */
+  --cc-tracking-tight: -0.02em;  /* from text-xl up */
+
+  /* ---- 1.12 Spacing (4 px grid) --------------------------------------- */
+  --cc-space-0: 0;
+  --cc-space-0-5: 0.125rem;  /*  2 */
+  --cc-space-1: 0.25rem;     /*  4 */
+  --cc-space-1-5: 0.375rem;  /*  6 */
+  --cc-space-2: 0.5rem;      /*  8 */
+  --cc-space-3: 0.75rem;     /* 12 */
+  --cc-space-4: 1rem;        /* 16 */
+  --cc-space-5: 1.25rem;     /* 20 */
+  --cc-space-6: 1.5rem;      /* 24 */
+  --cc-space-8: 2rem;        /* 32 */
+  --cc-space-10: 2.5rem;     /* 40 */
+  --cc-space-12: 3rem;       /* 48 */
+  --cc-space-16: 4rem;       /* 64 */
+
+  /* ---- 1.13 Radii ----------------------------------------------------- */
+  --cc-radius-xs: 3px;    /* heatmap cell, bar end, keyboard hint */
+  --cc-radius-sm: 5px;    /* chip, square badge, small input field */
+  --cc-radius-md: 7px;    /* button, input field, tile inside a panel */
+  --cc-radius-lg: 10px;   /* panel */
+  --cc-radius-xl: 14px;   /* dialog, drawer corner, login card */
+  --cc-radius-full: 999px;
+
+  /* ---- 1.14 Layout dimensions ----------------------------------------- */
+  --cc-statusbar-h: 3rem;        /* 48 */
+  --cc-sidebar-w: 14.5rem;       /* 232 expanded */
+  --cc-sidebar-w-collapsed: 4rem;/* 64 collapsed */
+  --cc-pagehead-h: 3.5rem;       /* 56 */
+  --cc-bottombar-h: 3.5rem;      /* 56 mobile */
+  --cc-page-pad: 1.25rem;        /* 20 page margin of the content */
+  --cc-gap: 0.75rem;             /* 12 gap between panels */
+  --cc-panel-pad: 1rem;          /* 16 panel padding */
+  --cc-panel-head-h: 2.5rem;     /* 40 panel header */
+  --cc-row-h: 2.25rem;           /* 36 table row */
+  --cc-log-row-h: 1.625rem;      /* 26 log row */
+  --cc-control-h: 2rem;          /* 32 button, input field */
+  --cc-control-h-sm: 1.625rem;   /* 26 chip, small segment */
+  --cc-grid-row: 3.5rem;         /* 56 row height of the widget grid */
+  --cc-drawer-w: 35rem;          /* 560 detail drawer */
+  --cc-dialog-w: 30rem;          /* 480 confirmation dialog */
+
+  /* ---- 1.15 z layers -------------------------------------------------- */
+  --cc-z-base: 0;
+  --cc-z-sticky: 10;      /* sticky table header, page header */
+  --cc-z-sidebar: 20;
+  --cc-z-statusbar: 30;
+  --cc-z-banner: 35;      /* connection-lost banner */
+  --cc-z-drawer: 40;
+  --cc-z-dialog: 50;
+  --cc-z-popover: 60;
+  --cc-z-toast: 70;
+  --cc-z-tooltip: 80;
+  --cc-z-palette: 90;     /* command palette */
+
+  /* ---- 1.16 Motion ---------------------------------------------------- */
+  --cc-dur-1: 90ms;      /* hover, colour change */
+  --cc-dur-2: 160ms;     /* controls, chips, tooltip */
+  --cc-dur-3: 240ms;     /* drawer, dialog, panel state change */
+  --cc-dur-4: 420ms;     /* page entry, first build of a chart */
+  --cc-dur-value: 600ms; /* number transition, bar width, ring */
+  --cc-dur-live: 2400ms; /* live pulse (one period) */
+  --cc-dur-flow: 2800ms; /* light point on a map line */
+  --cc-ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --cc-ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+  --cc-ease-in: cubic-bezier(0.55, 0, 1, 0.45);
+  --cc-stagger: 28ms;    /* offset per panel on page entry, max. 10 steps */
+}
+
+/* ==========================================================================
+   2. Light
+   ========================================================================== */
+[data-theme="light"] {
+  color-scheme: light;
+
+  --cc-bg-0: #e9edf2;
+  --cc-bg-1: #f1f4f8;
+  --cc-bg-2: #eaeef3;
+  --cc-surface-1: #ffffff;
+  --cc-surface-2: #f6f8fb;
+  --cc-surface-3: #ffffff;
+  --cc-glass: rgb(255 255 255 / 0.76);
+  --cc-glass-strong: rgb(255 255 255 / 0.9);
+  --cc-scrim: rgb(20 30 45 / 0.38);
+
+  --cc-line-1: rgb(20 40 70 / 0.09);
+  --cc-line-2: rgb(20 40 70 / 0.15);
+  --cc-line-3: rgb(20 40 70 / 0.28);
+  --cc-line-accent: rgb(8 145 178 / 0.5);
+  --cc-grid: rgb(20 40 70 / 0.07);
+
+  --cc-text-1: #0e1621;   /* 17.6:1 on white */
+  --cc-text-2: #3c4959;   /*   9.3:1 */
+  --cc-text-3: #5d6a7c;   /*   5.5:1 */
+  --cc-text-4: #97a3b3;
+  --cc-text-on-accent: #ffffff;
+
+  --cc-accent: #0891b2;
+  --cc-accent-strong: #0e7490;
+  --cc-accent-text: #0b7285;   /* 5.3:1 */
+  --cc-accent-bg: rgb(8 145 178 / 0.1);
+  --cc-accent-bg-strong: rgb(8 145 178 / 0.18);
+
+  --cc-ok: #1f9d5b;        --cc-ok-text: #17803d;
+  --cc-ok-bg: rgb(31 157 91 / 0.1);       --cc-ok-line: rgb(31 157 91 / 0.38);
+  --cc-warn: #d18a0c;      --cc-warn-text: #a85a07;
+  --cc-warn-bg: rgb(209 138 12 / 0.12);   --cc-warn-line: rgb(209 138 12 / 0.42);
+  --cc-crit: #dc3b4c;      --cc-crit-text: #c2283a;
+  --cc-crit-bg: rgb(220 59 76 / 0.1);     --cc-crit-line: rgb(220 59 76 / 0.42);
+  --cc-info: #3b6fe0;      --cc-info-text: #2f5fd0;
+  --cc-info-bg: rgb(59 111 224 / 0.1);    --cc-info-line: rgb(59 111 224 / 0.38);
+  --cc-off: #7a8798;       --cc-off-text: #5d6a7c;
+  --cc-off-bg: rgb(93 106 124 / 0.1);     --cc-off-line: rgb(93 106 124 / 0.3);
+
+  --cc-na-hatch: rgb(20 40 70 / 0.12);
+  --cc-na-hatch-strong: rgb(20 40 70 / 0.22);
+  --cc-na-bg: rgb(20 40 70 / 0.025);
+
+  --cc-series-1: #0891b2;
+  --cc-series-2: #7c5ce0;
+  --cc-series-3: #d9733a;
+  --cc-series-4: #1f9d63;
+  --cc-series-5: #d23f8c;
+  --cc-series-6: #3b6fe0;
+  --cc-series-7: #a88a12;
+  --cc-series-8: #0f8a7c;
+  --cc-series-9: #d9534a;
+  --cc-series-10: #64748b;
+  --cc-series-area-opacity: 0.12;
+
+  --cc-heat-0: #eef2f6;
+  --cc-heat-1: #d3eef4;
+  --cc-heat-2: #a9dfea;
+  --cc-heat-3: #74c9db;
+  --cc-heat-4: #3badc6;
+  --cc-heat-5: #128aa6;
+  --cc-heat-6: #0b5f75;
+  --cc-temp-0: #3b7fd0;
+  --cc-temp-1: #1f9f8f;
+  --cc-temp-2: #6fae2e;
+  --cc-temp-3: #d18a0c;
+  --cc-temp-4: #dc3b4c;
+
+  --cc-map-land: rgb(20 40 70 / 0.06);
+  --cc-map-land-hover: rgb(20 40 70 / 0.12);
+  --cc-map-border: rgb(20 40 70 / 0.18);
+  --cc-map-dot: rgb(20 40 70 / 0.34);
+  --cc-map-approx: #64748b;
+  --cc-map-server: #0e1621;
+
+  --cc-shadow-panel: 0 1px 2px rgb(20 40 70 / 0.06), 0 0 0 1px rgb(20 40 70 / 0.02);
+  --cc-shadow-raised: 0 6px 18px -8px rgb(20 40 70 / 0.22);
+  --cc-shadow-popover: 0 12px 32px -10px rgb(20 40 70 / 0.28), 0 0 0 1px var(--cc-line-2);
+  --cc-shadow-dialog: 0 32px 80px -20px rgb(20 40 70 / 0.4), 0 0 0 1px var(--cc-line-2);
+  --cc-glow-accent: 0 0 0 1px rgb(8 145 178 / 0.5), 0 0 0 4px rgb(8 145 178 / 0.12);
+  --cc-glow-crit: 0 0 0 1px rgb(220 59 76 / 0.5), 0 0 0 4px rgb(220 59 76 / 0.12);
+  --cc-glow-warn: 0 0 0 1px rgb(209 138 12 / 0.5), 0 0 0 4px rgb(209 138 12 / 0.12);
+
+  --cc-raster-dot: rgb(20 40 70 / 0.06);
+  --cc-ambient-1: rgb(8 145 178 / 0.05);
+  --cc-ambient-2: rgb(59 111 224 / 0.035);
+  --cc-saturate: 120%;
+}
+
+/* ==========================================================================
+   3. Density, wall display, motion
+   ========================================================================== */
+
+/* Density "compact" (Settings → Appearance). Default = "comfortable" (values from :root). */
+[data-density="compact"] {
+  --cc-gap: 0.5rem;
+  --cc-panel-pad: 0.75rem;
+  --cc-panel-head-h: 2.25rem;
+  --cc-row-h: 1.875rem;       /* 30 */
+  --cc-log-row-h: 1.375rem;   /* 22 */
+  --cc-grid-row: 3rem;        /* 48 */
+  --cc-page-pad: 1rem;
+}
+
+/* All dimensions hang on rem. Large screens therefore scale through the root size. */
+html { font-size: 16px; }
+@media (min-width: 2560px) { html { font-size: 18px; } }
+@media (min-width: 3840px) { html { font-size: 27px; } }
+/* Kiosk mode: additional factor for viewing from a distance (Settings: 100/125/150 %) */
+html[data-kiosk-scale="125"] { font-size: 20px; }
+html[data-kiosk-scale="150"] { font-size: 24px; }
+@media (min-width: 2560px) {
+  html[data-kiosk-scale="125"] { font-size: 22.5px; }
+  html[data-kiosk-scale="150"] { font-size: 27px; }
+}
+@media (min-width: 3840px) {
+  html[data-kiosk-scale="125"] { font-size: 34px; }
+  html[data-kiosk-scale="150"] { font-size: 40px; }
+}
+
+/* Reduced motion: operating-system preference or switch in Settings */
+@media (prefers-reduced-motion: reduce) {
+  :root:not([data-motion="full"]) {
+    --cc-dur-1: 0ms; --cc-dur-2: 0ms; --cc-dur-3: 0ms; --cc-dur-4: 0ms;
+    --cc-dur-value: 0ms; --cc-stagger: 0ms;
+  }
+}
+[data-motion="reduced"] {
+  --cc-dur-1: 0ms; --cc-dur-2: 0ms; --cc-dur-3: 0ms; --cc-dur-4: 0ms;
+  --cc-dur-value: 0ms; --cc-stagger: 0ms;
+}
+/* Switch glass off (Settings "Reduce transparency" or operating system) */
+[data-glass="off"] { --cc-glass: var(--cc-surface-1); --cc-glass-strong: var(--cc-surface-1); --cc-blur: 0px; --cc-blur-strong: 0px; }
+@media (prefers-reduced-transparency: reduce) {
+  :root { --cc-glass: var(--cc-surface-1); --cc-glass-strong: var(--cc-surface-1); --cc-blur: 0px; --cc-blur-strong: 0px; }
+}
+
+/* More contrast on request of the operating system */
+@media (prefers-contrast: more) {
+  :root { --cc-line-1: rgb(150 175 210 / 0.15); --cc-line-2: rgb(150 175 210 / 0.26); --cc-text-3: #aab5c5; }
+  [data-theme="light"] { --cc-line-1: rgb(20 40 70 / 0.15); --cc-line-2: rgb(20 40 70 / 0.28); --cc-text-3: #3c4959; }
+}
+
+/* ==========================================================================
+   4. Tailwind v4 – mapping
+   `inline` so that the utilities point at the variables and a theme switch
+   takes effect at runtime without a rebuild.
+
+   Examples:   bg-surface-1  text-fg-2  border-line-1  text-ok-fg  bg-crit-bg
+               font-mono  text-2xl  rounded-lg  shadow-panel  z-drawer
+               dur-2  ease-out  2xl:grid-cols-24
+   ========================================================================== */
+@theme inline {
+  /* Switch off the Tailwind default palette: only tokens are allowed */
+  --color-*: initial;
+  --color-white: #ffffff;
+  --color-black: #000000;
+
+  --color-bg-0: var(--cc-bg-0);
+  --color-bg-1: var(--cc-bg-1);
+  --color-bg-2: var(--cc-bg-2);
+  --color-surface-1: var(--cc-surface-1);
+  --color-surface-2: var(--cc-surface-2);
+  --color-surface-3: var(--cc-surface-3);
+  --color-glass: var(--cc-glass);
+  --color-glass-strong: var(--cc-glass-strong);
+  --color-scrim: var(--cc-scrim);
+
+  --color-line-1: var(--cc-line-1);
+  --color-line-2: var(--cc-line-2);
+  --color-line-3: var(--cc-line-3);
+  --color-line-accent: var(--cc-line-accent);
+  --color-grid: var(--cc-grid);
+
+  --color-fg-1: var(--cc-text-1);
+  --color-fg-2: var(--cc-text-2);
+  --color-fg-3: var(--cc-text-3);
+  --color-fg-4: var(--cc-text-4);
+  --color-on-accent: var(--cc-text-on-accent);
+
+  --color-accent: var(--cc-accent);
+  --color-accent-strong: var(--cc-accent-strong);
+  --color-accent-fg: var(--cc-accent-text);
+  --color-accent-bg: var(--cc-accent-bg);
+  --color-accent-bg-strong: var(--cc-accent-bg-strong);
+
+  --color-ok: var(--cc-ok);       --color-ok-fg: var(--cc-ok-text);
+  --color-ok-bg: var(--cc-ok-bg); --color-ok-line: var(--cc-ok-line);
+  --color-warn: var(--cc-warn);       --color-warn-fg: var(--cc-warn-text);
+  --color-warn-bg: var(--cc-warn-bg); --color-warn-line: var(--cc-warn-line);
+  --color-crit: var(--cc-crit);       --color-crit-fg: var(--cc-crit-text);
+  --color-crit-bg: var(--cc-crit-bg); --color-crit-line: var(--cc-crit-line);
+  --color-info: var(--cc-info);       --color-info-fg: var(--cc-info-text);
+  --color-info-bg: var(--cc-info-bg); --color-info-line: var(--cc-info-line);
+  --color-off: var(--cc-off);         --color-off-fg: var(--cc-off-text);
+  --color-off-bg: var(--cc-off-bg);   --color-off-line: var(--cc-off-line);
+  --color-map-http: var(--cc-map-http);
+  --color-map-direct: var(--cc-map-direct);
+  --color-map-approx: var(--cc-map-approx);
+  --color-map-outbound: var(--cc-map-outbound);
+  --color-na-hatch: var(--cc-na-hatch);
+  --color-na-bg: var(--cc-na-bg);
+
+  --color-series-1: var(--cc-series-1);
+  --color-series-2: var(--cc-series-2);
+  --color-series-3: var(--cc-series-3);
+  --color-series-4: var(--cc-series-4);
+  --color-series-5: var(--cc-series-5);
+  --color-series-6: var(--cc-series-6);
+  --color-series-7: var(--cc-series-7);
+  --color-series-8: var(--cc-series-8);
+  --color-series-9: var(--cc-series-9);
+  --color-series-10: var(--cc-series-10);
+
+  --color-heat-0: var(--cc-heat-0);
+  --color-heat-1: var(--cc-heat-1);
+  --color-heat-2: var(--cc-heat-2);
+  --color-heat-3: var(--cc-heat-3);
+  --color-heat-4: var(--cc-heat-4);
+  --color-heat-5: var(--cc-heat-5);
+  --color-heat-6: var(--cc-heat-6);
+  --color-temp-0: var(--cc-temp-0);
+  --color-temp-1: var(--cc-temp-1);
+  --color-temp-2: var(--cc-temp-2);
+  --color-temp-3: var(--cc-temp-3);
+  --color-temp-4: var(--cc-temp-4);
+
+  /* Type */
+  --font-sans: var(--cc-font-sans);
+  --font-mono: var(--cc-font-mono);
+
+  --text-2xs: var(--cc-text-2xs);   --text-2xs--line-height: var(--cc-lh-2xs);
+  --text-xs: var(--cc-text-xs);     --text-xs--line-height: var(--cc-lh-xs);
+  --text-sm: var(--cc-text-sm);     --text-sm--line-height: var(--cc-lh-sm);
+  --text-base: var(--cc-text-base); --text-base--line-height: var(--cc-lh-base);
+  --text-md: var(--cc-text-md);     --text-md--line-height: var(--cc-lh-md);
+  --text-lg: var(--cc-text-lg);     --text-lg--line-height: var(--cc-lh-lg);
+  --text-xl: var(--cc-text-xl);     --text-xl--line-height: var(--cc-lh-xl);
+  --text-2xl: var(--cc-text-2xl);   --text-2xl--line-height: var(--cc-lh-2xl);
+  --text-3xl: var(--cc-text-3xl);   --text-3xl--line-height: var(--cc-lh-3xl);
+  --text-4xl: var(--cc-text-4xl);   --text-4xl--line-height: var(--cc-lh-4xl);
+  --tracking-label: var(--cc-tracking-label);
+  --tracking-tight: var(--cc-tracking-tight);
+
+  /* Radii */
+  --radius-xs: var(--cc-radius-xs);
+  --radius-sm: var(--cc-radius-sm);
+  --radius-md: var(--cc-radius-md);
+  --radius-lg: var(--cc-radius-lg);
+  --radius-xl: var(--cc-radius-xl);
+
+  /* Shadows */
+  --shadow-panel: var(--cc-shadow-panel);
+  --shadow-raised: var(--cc-shadow-raised);
+  --shadow-popover: var(--cc-shadow-popover);
+  --shadow-dialog: var(--cc-shadow-dialog);
+  --shadow-glow-accent: var(--cc-glow-accent);
+  --shadow-glow-crit: var(--cc-glow-crit);
+  --shadow-glow-warn: var(--cc-glow-warn);
+  --shadow-focus: var(--cc-focus-ring);
+
+  /* Glass */
+  --blur-glass: var(--cc-blur);
+  --blur-glass-strong: var(--cc-blur-strong);
+
+  /* Motion */
+  --ease-out: var(--cc-ease-out);
+  --ease-in-out: var(--cc-ease-in-out);
+  --ease-in: var(--cc-ease-in);
+
+  /* Layout dimensions as spacing keys: h-statusbar, w-sidebar, h-row … */
+  --spacing-statusbar: var(--cc-statusbar-h);
+  --spacing-sidebar: var(--cc-sidebar-w);
+  --spacing-sidebar-collapsed: var(--cc-sidebar-w-collapsed);
+  --spacing-pagehead: var(--cc-pagehead-h);
+  --spacing-bottombar: var(--cc-bottombar-h);
+  --spacing-page: var(--cc-page-pad);
+  --spacing-gap: var(--cc-gap);
+  --spacing-panel: var(--cc-panel-pad);
+  --spacing-panel-head: var(--cc-panel-head-h);
+  --spacing-row: var(--cc-row-h);
+  --spacing-log-row: var(--cc-log-row-h);
+  --spacing-control: var(--cc-control-h);
+  --spacing-control-sm: var(--cc-control-h-sm);
+  --spacing-drawer: var(--cc-drawer-w);
+  --spacing-dialog: var(--cc-dialog-w);
+}
+
+/* Breakpoints are fixed values (no runtime change) */
+@theme {
+  --breakpoint-*: initial;
+  --breakpoint-sm: 640px;    /* tablet portrait */
+  --breakpoint-md: 1024px;   /* laptop / tablet landscape */
+  --breakpoint-lg: 1440px;   /* desktop */
+  --breakpoint-xl: 1920px;   /* Full HD and wider */
+  --breakpoint-2xl: 2560px;  /* QHD / wall display */
+  --breakpoint-3xl: 3840px;  /* 4K wall display */
+
+}
+
+/* Duration utilities: dur-1 … dur-4, dur-value (own names because duration-<number> means milliseconds in Tailwind) */
+@utility dur-1 { transition-duration: var(--cc-dur-1); }
+@utility dur-2 { transition-duration: var(--cc-dur-2); }
+@utility dur-3 { transition-duration: var(--cc-dur-3); }
+@utility dur-4 { transition-duration: var(--cc-dur-4); }
+@utility dur-value { transition-duration: var(--cc-dur-value); }
+
+/* Named z utilities (z-drawer, z-dialog …) */
+@utility z-sticky { z-index: var(--cc-z-sticky); }
+@utility z-sidebar { z-index: var(--cc-z-sidebar); }
+@utility z-statusbar { z-index: var(--cc-z-statusbar); }
+@utility z-banner { z-index: var(--cc-z-banner); }
+@utility z-drawer { z-index: var(--cc-z-drawer); }
+@utility z-dialog { z-index: var(--cc-z-dialog); }
+@utility z-popover { z-index: var(--cc-z-popover); }
+@utility z-toast { z-index: var(--cc-z-toast); }
+@utility z-tooltip { z-index: var(--cc-z-tooltip); }
+@utility z-palette { z-index: var(--cc-z-palette); }
+
+/* ==========================================================================
+   5. Base utilities of the design language
+   ========================================================================== */
+
+/* Numbers: always tabular, with a slashed zero, in the mono typeface */
+@utility num {
+  font-family: var(--cc-font-mono);
+  font-variant-numeric: tabular-nums slashed-zero;
+  font-feature-settings: "tnum" 1, "zero" 1;
+  letter-spacing: -0.01em;
+}
+
+/* Key figures from text-xl up: sans with tabular figures (mono looks like a typewriter at large sizes) */
+@utility val {
+  font-family: var(--cc-font-sans);
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum" 1;
+  font-weight: var(--cc-weight-medium);
+  color: var(--cc-text-1);
+}
+
+/* Micro label: uppercase above values and in panel headers */
+@utility label-micro {
+  font-size: var(--cc-text-2xs);
+  line-height: var(--cc-lh-2xs);
+  font-weight: var(--cc-weight-medium);
+  letter-spacing: var(--cc-tracking-label);
+  text-transform: uppercase;
+  color: var(--cc-text-3);
+}
+
+/* Hatching = "no data / unavailable". The only pattern in the interface. */
+@utility hatch {
+  background-color: var(--cc-na-bg);
+  background-image: repeating-linear-gradient(
+    135deg,
+    var(--cc-na-hatch) 0 1px,
+    transparent 1px 7px
+  );
+}
+@utility hatch-strong {
+  background-color: var(--cc-na-bg);
+  background-image: repeating-linear-gradient(
+    135deg,
+    var(--cc-na-hatch-strong) 0 1px,
+    transparent 1px 5px
+  );
+}
+
+/* Measuring grid: app background. Only once, on the root container. */
+@utility raster {
+  background-color: var(--cc-bg-1);
+  background-image:
+    radial-gradient(60rem 36rem at 12% -8%, var(--cc-ambient-1), transparent 70%),
+    radial-gradient(52rem 32rem at 96% 4%, var(--cc-ambient-2), transparent 70%),
+    radial-gradient(var(--cc-raster-dot) 1px, transparent 1.5px);
+  background-size: auto, auto, 24px 24px;
+  background-attachment: fixed;
+}
+
+/* Glass surface: only for the elements named in design-system §4.5 */
+@utility glass {
+  background-color: var(--cc-glass);
+  backdrop-filter: blur(var(--cc-blur)) saturate(var(--cc-saturate));
+  -webkit-backdrop-filter: blur(var(--cc-blur)) saturate(var(--cc-saturate));
+}
+
+/* Focus: the same everywhere, only with keyboard use */
+:where(a, button, input, select, textarea, [tabindex]):focus-visible {
+  outline: none;
+  box-shadow: var(--cc-focus-ring);
+  border-radius: var(--cc-radius-md);
+}
+
+/* Live pulse (a circle that expands). It stands still with reduced motion. */
+@keyframes cc-live-pulse {
+  0%   { transform: scale(1);   opacity: 0.55; }
+  70%  { transform: scale(2.6); opacity: 0; }
+  100% { transform: scale(2.6); opacity: 0; }
+}
+/* Skeleton shimmer */
+@keyframes cc-shimmer {
+  from { background-position: -200% 0; }
+  to   { background-position: 200% 0; }
+}
+/* Value has changed: the number lights up briefly */
+@keyframes cc-value-flash {
+  from { color: var(--cc-accent-strong); }
+  to   { color: inherit; }
+}
+@media (prefers-reduced-motion: reduce) {
+  :root:not([data-motion="full"]) *,
+  :root:not([data-motion="full"]) *::before,
+  :root:not([data-motion="full"]) *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+  }
+}
+[data-motion="reduced"] *, [data-motion="reduced"] *::before, [data-motion="reduced"] *::after {
+  animation-duration: 0.001ms !important;
+  animation-iteration-count: 1 !important;
+  scroll-behavior: auto !important;
+}

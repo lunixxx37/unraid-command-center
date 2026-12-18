@@ -1,0 +1,148 @@
+# Unraid Command Center
+# Three containers with minimal privileges:
+#   cc-app           dashboard, API and data collection (non-root, no capabilities)
+#   cc-agent         reads the few root-only sources (CPU power, iGPU engines, AdGuard query logs, ntfy topic)
+#   cc-socket-proxy  filtered Docker API (read access plus start/stop/restart only)
+#
+# Quick start on Unraid:
+#   mkdir -p /mnt/user/appdata/unraid-command-center && cd /mnt/user/appdata/unraid-command-center
+#   wget https://raw.githubusercontent.com/lunixxx37/unraid-command-center/main/docker-compose.yml
+#   wget -O .env https://raw.githubusercontent.com/lunixxx37/unraid-command-center/main/.env.example
+#   docker compose up -d
+# Then open http://<server-ip>:8765 and follow the first-run setup (docs/installation.md).
+name: unraid-command-center
+
+x-common: &common
+  restart: unless-stopped
+  security_opt: ["no-new-privileges:true"]
+  read_only: true
+  logging:
+    driver: json-file
+    options: { max-size: "10m", max-file: "3" }
+
+services:
+  # One-shot: creates the data directory with the right owner (the app itself runs without privileges).
+  cc-init:
+    image: ${CC_IMAGE:-ghcr.io/lunixxx37/unraid-command-center}:${CC_VERSION:-latest}
+    container_name: cc-init
+    user: "0:0"
+    entrypoint: ["sh", "-c", "mkdir -p /data/agent && chown -R 99:99 /data && chmod 750 /data"]
+    cap_drop: [ALL]
+    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER]
+    security_opt: ["no-new-privileges:true"]
+    volumes:
+      - ${CC_DATA_DIR:-./data}:/data
+    restart: "no"
+    network_mode: none
+
+  cc-app:
+    <<: *common
+    image: ${CC_IMAGE:-ghcr.io/lunixxx37/unraid-command-center}:${CC_VERSION:-latest}
+    container_name: cc-app
+    # Non-root (nobody). Deliberately NOT group 100 ("users"): that keeps libvirt's read-write socket out of reach.
+    user: "99:99"
+    cap_drop: [ALL]
+    mem_limit: ${CC_APP_MEMORY:-768m}
+    memswap_limit: ${CC_APP_MEMORY:-768m}
+    pids_limit: 256
+    tmpfs: ["/tmp:size=64m"]
+    ports:
+      - "${CC_PORT:-8765}:8765"
+    environment:
+      TZ: ${TZ:-Etc/UTC}
+      CC_ALLOW_PUBLIC: ${CC_ALLOW_PUBLIC:-false}
+      CC_SERVER_NAME: ${CC_SERVER_NAME:-}
+      CC_SERVER_IP: ${CC_SERVER_IP:-}
+      CC_SERVER_LAT: ${CC_SERVER_LAT:-}
+      CC_SERVER_LON: ${CC_SERVER_LON:-}
+      CC_SERVER_LOCATION: ${CC_SERVER_LOCATION:-}
+      CC_TUNNEL_IPS: ${CC_TUNNEL_IPS:-}
+      CC_THREAD_OWNERS: ${CC_THREAD_OWNERS:-}
+      CC_GEO_AUTODOWNLOAD: ${CC_GEO_AUTODOWNLOAD:-true}
+      CC_DOCKER: http://cc-socket-proxy:2375
+      CC_AGENT: http://cc-agent:8766
+    volumes:
+      - ${CC_DATA_DIR:-./data}:/data
+      - /proc:/host/proc:ro                            # network and connections per namespace (non-root: no access to other processes' environment)
+      - /sys/fs/cgroup:/host/cgroup:ro                 # CPU/RAM/IO per container and VM
+      - /var/local/emhttp:/host/emhttp:ro              # Unraid disk, array, SMART and share status
+      - /tmp/notifications:/host/notifications:ro      # Unraid notifications
+      - /var/run/libvirt:/host/libvirt:ro              # only libvirt-sock-ro is reachable for uid/gid 99
+      - ${CC_SYSLOG_DIR:-/var/log}:/host/syslog:ro     # directory containing the syslog file
+      - ${CC_NPM_LOG_DIR:-./empty}:/host/npm/log:ro    # optional: Nginx Proxy Manager logs (Geo Map, Security)
+      - ${CC_NPM_PROXY_DIR:-./empty}:/host/npm/proxy_host:ro  # optional: Nginx Proxy Manager proxy hosts (Services)
+    networks: [cc-net, cc-docker]
+    depends_on:
+      cc-init: { condition: service_completed_successfully }
+      cc-socket-proxy: { condition: service_started }
+      cc-agent: { condition: service_started }
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8765/api/health"]
+      interval: 30s
+      timeout: 5s
+      start_period: 40s
+      retries: 3
+
+  cc-agent:
+    <<: *common
+    image: ${CC_IMAGE:-ghcr.io/lunixxx37/unraid-command-center}:${CC_VERSION:-latest}
+    container_name: cc-agent
+    user: "0:0"
+    command: ["node", "/app/agent.mjs"]
+    depends_on:
+      cc-init: { condition: service_completed_successfully }
+    cap_drop: [ALL]
+    cap_add: [DAC_READ_SEARCH, PERFMON]   # read root-only files; i915 PMU for intel_gpu_top
+    mem_limit: 192m
+    memswap_limit: 192m
+    pids_limit: 64
+    environment:
+      TZ: ${TZ:-Etc/UTC}
+      # AdGuard Home query logs: "<id>:<path in container>", comma-separated. Mount the directories below.
+      CC_DNS_INSTANCES: ${CC_DNS_INSTANCES:-}
+    volumes:
+      - ${CC_DATA_DIR:-./data}/agent:/cc-agent:ro                  # shared key only
+      - /sys/devices/virtual/powercap:/host/powercap:ro            # RAPL (CPU package power)
+      - /boot/config/plugins/dynamix:/host/dynamix:ro              # *.cron schedules and the ntfy agent (the topic never leaves this container)
+      - ${CC_ADGUARD_DIR_1:-./empty}:/host/adguard1:ro             # optional: AdGuard Home work/data directory
+      - ${CC_ADGUARD_DIR_2:-./empty}:/host/adguard2:ro             # optional: a second AdGuard Home instance
+    # Intel iGPU engine statistics (intel_gpu_top) need the DRM device. Enable it in
+    # docker-compose.override.yml if your server has an Intel iGPU (see docs/unraid-setup.md).
+    networks: [cc-net]
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8766/health"]
+      interval: 60s
+      timeout: 5s
+      retries: 3
+
+  cc-socket-proxy:
+    <<: *common
+    image: lscr.io/linuxserver/socket-proxy:latest
+    container_name: cc-socket-proxy
+    mem_limit: 64m
+    memswap_limit: 64m
+    tmpfs: ["/run"]
+    environment:
+      CONTAINERS: "1"
+      EVENTS: "1"
+      INFO: "1"
+      PING: "1"
+      VERSION: "1"
+      ALLOW_LOGS: "1"
+      ALLOW_START: "1"
+      ALLOW_STOP: "1"
+      ALLOW_RESTARTS: "1"          # the proxy also maps /kill to this permission (same effect as stop)
+      POST: "0"                    # everything else (exec, create, delete, images, volumes …) stays blocked
+      DISABLE_IPV6: "1"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    networks: [cc-docker]
+
+networks:
+  cc-net:
+    name: cc-net
+    driver: bridge
+  cc-docker:
+    name: cc-docker
+    driver: bridge
+    internal: true                 # the socket proxy has no outside access and is reachable only by cc-app

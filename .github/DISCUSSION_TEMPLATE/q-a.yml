@@ -1,0 +1,19 @@
+labels: ["question"]
+body:
+  - type: textarea
+    id: question
+    attributes:
+      label: Question
+      description: What do you want to know or what are you trying to achieve?
+    validations:
+      required: true
+  - type: textarea
+    id: tried
+    attributes:
+      label: What have you tried?
+      description: Steps, configuration (`.env` without secrets), relevant log lines.
+  - type: input
+    id: versions
+    attributes:
+      label: Versions
+      placeholder: "Command Center 0.1.0, Unraid 7.3.1"

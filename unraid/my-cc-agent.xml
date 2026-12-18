@@ -1,0 +1,28 @@
+<?xml version="1.0"?>
+<!-- Unraid Command Center – helper for root-only sources (CPU power, iGPU engines, AdGuard query logs, ntfy). See my-cc-app.xml. -->
+<Container version="2">
+  <Name>cc-agent</Name>
+  <Repository>ghcr.io/lunixxx37/unraid-command-center:latest</Repository>
+  <Registry>https://github.com/lunixxx37/unraid-command-center/pkgs/container/unraid-command-center</Registry>
+  <Network>cc-net</Network>
+  <MyIP/>
+  <Shell>sh</Shell>
+  <Privileged>false</Privileged>
+  <Support>https://github.com/lunixxx37/unraid-command-center/discussions</Support>
+  <Project>https://github.com/lunixxx37/unraid-command-center</Project>
+  <Overview>Unraid Command Center helper. Runs as root with only DAC_READ_SEARCH and PERFMON, without the host /proc and without any published port.</Overview>
+  <Category>Tools:</Category>
+  <WebUI/>
+  <TemplateURL>https://raw.githubusercontent.com/lunixxx37/unraid-command-center/main/unraid/my-cc-agent.xml</TemplateURL>
+  <Icon/>
+  <ExtraParams>--user 0:0 --cap-drop ALL --cap-add DAC_READ_SEARCH --cap-add PERFMON --security-opt no-new-privileges:true --read-only --memory 192m --memory-swap 192m --pids-limit 64 --restart unless-stopped --log-opt max-size=10m --log-opt max-file=3</ExtraParams>
+  <PostArgs>node /app/agent.mjs</PostArgs>
+  <CPUset/>
+  <Config Name="Agent key" Target="/cc-agent" Default="/mnt/user/appdata/unraid-command-center/data/agent" Mode="ro" Description="Shared key with cc-app" Type="Path" Display="advanced" Required="true" Mask="false">/mnt/user/appdata/unraid-command-center/data/agent</Config>
+  <Config Name="RAPL" Target="/host/powercap" Default="/sys/devices/virtual/powercap" Mode="ro" Description="CPU package power" Type="Path" Display="advanced" Required="false" Mask="false">/sys/devices/virtual/powercap</Config>
+  <Config Name="dynamix" Target="/host/dynamix" Default="/boot/config/plugins/dynamix" Mode="ro" Description="Cron schedules and the ntfy agent (the topic stays in this container)" Type="Path" Display="advanced" Required="false" Mask="false">/boot/config/plugins/dynamix</Config>
+  <Config Name="AdGuard Home data" Target="/host/adguard1" Default="" Mode="ro" Description="Optional: directory containing querylog.json" Type="Path" Display="always" Required="false" Mask="false"></Config>
+  <Config Name="DNS instances" Target="CC_DNS_INSTANCES" Default="" Mode="" Description="Optional, e.g. adguard:/host/adguard1" Type="Variable" Display="always" Required="false" Mask="false"></Config>
+  <Config Name="Intel GPU" Target="/dev/dri" Default="/dev/dri" Mode="" Description="Optional: Intel iGPU for engine statistics (remove if your server has none)" Type="Device" Display="always" Required="false" Mask="false">/dev/dri</Config>
+  <Config Name="Time zone" Target="TZ" Default="Etc/UTC" Mode="" Description="" Type="Variable" Display="advanced" Required="false" Mask="false">Etc/UTC</Config>
+</Container>
