@@ -155,6 +155,16 @@ export interface Design {
   radius: number;
   shadow: 0 | 1 | 2 | 3;
   borderWidth: 0 | 1 | 2;
+  /**
+   * Opacity of every widget surface in %, 20–100 step 5; absent = 100. A widget's own Appearance › Opacity
+   * overrides it. Only the surface is affected, never the content. Optional; the schema stays v1.
+   */
+  surfaceOpacity?: number;
+  /**
+   * Frosted glass: backdrop blur in px behind see-through widget surfaces, 0–24 step 2; absent or 0 = off.
+   * Takes effect only where the effective surface opacity is below 100 and the surface is not 'transparent'.
+   */
+  glass?: number;
   /** grid gap px 0–32 step 4 */
   gap: number;
   /** sheet padding px 0–48 step 4 */

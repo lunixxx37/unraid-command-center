@@ -8,7 +8,7 @@ import { Button, IconButton, Menu, type MenuEntry } from '@/components/ui';
 import { t, tn } from '@/i18n';
 import { useEditor, itemName } from '../store';
 import { getWidgetType, widgetsByCategory } from '../../widgets/registry';
-import type { Design, SectionItem, WidgetItem } from '../../model/types';
+import type { Appearance, Design, SectionItem, WidgetItem } from '../../model/types';
 import type { FoundItem } from '../../model/traverse';
 import { FrameStrip } from './FrameStrip';
 import { GeneralTab } from './GeneralTab';
@@ -105,7 +105,7 @@ export function WidgetPanel({ found, design }: { found: FoundItem & { item: Widg
       </div>
       <PanelBody key={`${item.id}:${tab}`} memoryKey={`${memKey}:${tab}`} id={`${idBase}-panel`} labelledBy={`${idBase}-tab-${tab}`}>
         {tab === 'general' && <GeneralTab targets={[target]} memoryKey={memKey} />}
-        {tab === 'appearance' && <AppearanceTab items={[item]} design={design} memoryKey={memKey} dashboardId={dashboardId} />}
+        {tab === 'appearance' && <AppearanceTab items={[item]} inherited={[found.group?.appearance]} design={design} memoryKey={memKey} dashboardId={dashboardId} />}
         {(tab === 'data' || tab === 'viz') && <SettingsTab targets={[target]} tab={tab} memoryKey={memKey} design={design} dashboardId={dashboardId} />}
       </PanelBody>
       <SourceFooter def={def} settings={target.settings} variant={target.variant} id={item.id} />
@@ -150,7 +150,8 @@ function UnknownWidget({ item }: { item: WidgetItem }) {
 
 // ---------------------------------------------------------------------------------------------------------------
 
-export function MultiPanel({ items, design }: { items: SectionItem[]; design: Design }) {
+/** `inherited[i]`: the appearance items[i] inherits from its group (members only), index-aligned with `items`. */
+export function MultiPanel({ items, design, inherited }: { items: SectionItem[]; design: Design; inherited?: readonly (Appearance | undefined)[] }) {
   const dashboardId = useEditor((s) => s.id);
   const idBase = useId();
   const widgets = items.filter((i): i is WidgetItem => i.kind === 'widget');
@@ -221,7 +222,7 @@ export function MultiPanel({ items, design }: { items: SectionItem[]; design: De
       </div>
       <PanelBody key={`${ids.join(',')}:${tab}`} memoryKey={`${memKey}:${tab}`} id={`${idBase}-panel`} labelledBy={`${idBase}-tab-${tab}`}>
         {tab === 'general' && known && <GeneralTab targets={targets} memoryKey={memKey} />}
-        {tab === 'appearance' && <AppearanceTab items={items} design={design} memoryKey={memKey} dashboardId={dashboardId} />}
+        {tab === 'appearance' && <AppearanceTab items={items} inherited={inherited} design={design} memoryKey={memKey} dashboardId={dashboardId} />}
         {(tab === 'data' || tab === 'viz') && known && <SettingsTab targets={targets} tab={tab} memoryKey={memKey} design={design} dashboardId={dashboardId} />}
         <p className="px-4 py-3 text-2xs text-fg-3">{t('Only settings that all selected items share are shown. Changes apply to all of them.')}</p>
       </PanelBody>

@@ -3,7 +3,7 @@ import tokensCss from '@/styles/tokens.css?raw';
 import { hex } from '../../__tests__/fixtures';
 import { contrast, isValidColor } from '../color';
 import { defaultDesign } from '../defaults';
-import { BUILTIN_PRESET_IDS, PRESETS, applyPreset, getPreset, isPresetEdited, presetCharacter } from '../presets';
+import { BUILTIN_PRESET_IDS, PRESETS, applyPreset, extractStyle, getPreset, isPresetEdited, presetCharacter, presetStyle } from '../presets';
 import { ALIAS_TOKENS, NEVER_WRITTEN, PIN_SOURCES, contrastChecks, deriveTheme, setRole } from '../theme';
 import type { Design } from '../types';
 
@@ -217,6 +217,37 @@ describe('presets', () => {
     expect(a.radius).toBe(3);
     expect(a.sizeScale).toBe(1.25);
     expect(isPresetEdited(a, custom)).toBe(false);
+  });
+
+  it('treats surface opacity and glass as Style values (built-in presets: 100 % / no glass)', () => {
+    for (const p of PRESETS) expect('surfaceOpacity' in p.style || 'glass' in p.style).toBe(false);
+    const d: Design = { ...defaultDesign('midnight'), surfaceOpacity: 60, glass: 12 };
+    expect('surfaceOpacity' in defaultDesign() || 'glass' in defaultDesign()).toBe(false);
+    // edited; absent equals the default value
+    expect(isPresetEdited(d)).toBe(true);
+    expect(isPresetEdited({ ...defaultDesign('midnight'), glass: 2 })).toBe(true);
+    expect(isPresetEdited({ ...defaultDesign('midnight'), surfaceOpacity: 100, glass: 0 })).toBe(false);
+    // applying a built-in preset resets them (no keys)
+    const a = applyPreset(d, 'aurora');
+    expect('surfaceOpacity' in a || 'glass' in a).toBe(false);
+    expect(isPresetEdited(a)).toBe(false);
+    // extractStyle carries them; absent values have no key
+    expect(extractStyle(d)).toMatchObject({ surfaceOpacity: 60, glass: 12 });
+    const plain = extractStyle(defaultDesign());
+    expect('surfaceOpacity' in plain || 'glass' in plain).toBe(false);
+    // custom presets: applied with their values, or reset when they have none
+    const custom = [
+      { id: 'frost', name: 'Frost', design: extractStyle(d) },
+      { id: 'flat', name: 'Flat', design: extractStyle(defaultDesign('noc')) },
+    ];
+    expect(presetStyle('custom:frost', custom)).toMatchObject({ surfaceOpacity: 60, glass: 12 });
+    const f = applyPreset(defaultDesign(), 'custom:frost', custom);
+    expect(f).toMatchObject({ surfaceOpacity: 60, glass: 12 });
+    expect(isPresetEdited(f, custom)).toBe(false);
+    expect(isPresetEdited({ ...f, surfaceOpacity: 55 }, custom)).toBe(true);
+    const flat = applyPreset(f, 'custom:flat', custom);
+    expect('surfaceOpacity' in flat || 'glass' in flat).toBe(false);
+    expect(JSON.parse(JSON.stringify(flat))).toEqual(flat);
   });
 
   it('contrast checks of every preset pass', () => {

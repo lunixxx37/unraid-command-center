@@ -433,6 +433,48 @@ describe('normalizeDoc – structure', () => {
     });
   });
 
+  describe('design surface opacity and glass', () => {
+    const norm = (extra: Record<string, unknown>) => {
+      const d = rawDoc();
+      d.design = { preset: 'midnight', ...extra };
+      const r = normalizeDoc(d, ctx);
+      return { design: r.doc!.design as unknown as Record<string, unknown>, issues: r.issues.filter((i) => i.path.startsWith('design.')) };
+    };
+
+    it('omits the keys when absent or null (no issue)', () => {
+      for (const extra of [{}, { surfaceOpacity: null, glass: null }]) {
+        const { design, issues } = norm(extra);
+        expect('surfaceOpacity' in design || 'glass' in design).toBe(false);
+        expect(issues).toEqual([]);
+      }
+    });
+
+    it('keeps valid values', () => {
+      const { design, issues } = norm({ surfaceOpacity: 60, glass: 12 });
+      expect(design).toMatchObject({ surfaceOpacity: 60, glass: 12 });
+      expect(issues).toEqual([]);
+      expect(norm({ surfaceOpacity: 100, glass: 0 }).design).toMatchObject({ surfaceOpacity: 100, glass: 0 });
+    });
+
+    it('clamps and snaps to the step with an adjusted message', () => {
+      let r = norm({ surfaceOpacity: 5, glass: 40 });
+      expect(r.design).toMatchObject({ surfaceOpacity: 20, glass: 24 });
+      expect(r.issues.some((i) => i.path === 'design.surfaceOpacity' && i.message === MSG.number && i.severity === 'adjusted')).toBe(true);
+      expect(r.issues.some((i) => i.path === 'design.glass' && i.message === MSG.number)).toBe(true);
+      r = norm({ surfaceOpacity: 63, glass: 7 });
+      expect(r.design).toMatchObject({ surfaceOpacity: 65, glass: 8 });
+      expect(norm({ surfaceOpacity: 101, glass: -3 }).design).toMatchObject({ surfaceOpacity: 100, glass: 0 });
+    });
+
+    it('drops a value of the wrong type with an adjusted message', () => {
+      for (const extra of [{ surfaceOpacity: '50' }, { glass: true }, { glass: Number.NaN }, { surfaceOpacity: {} }]) {
+        const { design, issues } = norm(extra);
+        expect('surfaceOpacity' in design || 'glass' in design).toBe(false);
+        expect(has(issues, MSG.value, 'adjusted')).toBe(true);
+      }
+    });
+  });
+
   it('adds a section when there is none', () => {
     const r = normalizeDoc({ ...rawDoc(), sections: [], layouts: {} }, ctx);
     expect(r.doc!.sections).toHaveLength(1);

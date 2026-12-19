@@ -669,7 +669,7 @@ Every value defaults to **Theme** and then follows the dashboard design.
 
 | Group | Settings |
 |---|---|
-| Surface | Background (Theme panel · Transparent · Custom colour) · Opacity slider 20–100 % (of the surface only; content is never dimmed) · Border colour · Border width (0 · 1 · 2 px) · Radius slider 0–24 px · Shadow (Theme · None · Soft · Raised) |
+| Surface | Background (Theme panel · Transparent · Custom colour) · Opacity slider 20–100 % (of the surface only; content is never dimmed; without an own value it shows the dashboard's Widget opacity, §8.5, with the help "Follows the dashboard: 70 %" and a tick at that value; for a group member whose group sets an opacity the inherited value is the group's, "Follows the group: 40 %"; setting exactly the inherited value stores no own value; disabled for Transparent) · Border colour · Border width (0 · 1 · 2 px) · Radius slider 0–24 px · Shadow (Theme · None · Soft · Raised) |
 | Spacing | Padding (Theme · Compact · Comfortable · Custom with the spacing control, 0–32 px) |
 | Text | Text colour (primary text of the widget) · Font (font select) · Value size (S · M · L · XL, maps to `text-xl` / `2xl` / `3xl` / `4xl`) · Title style (Micro label · Sentence case) |
 | Identity | Icon (icon picker, shown before the title) · Accent colour (live mark, bars, main series when the series colour is "Theme") |
@@ -1107,6 +1107,17 @@ Preset name with "· edited" and "Reset style to preset" · the seven colour rol
 | Title style | Segmented | Micro label (uppercase) · Sentence case |
 | Value size | Segmented | S · M · L (default size of key figures) |
 | Header density | Segmented | Normal (40 px) · Compact (32 px) |
+| Widget opacity | Slider, section "Widget surface" | 20–100 %, step 5, tick at 100 (`surfaceOpacity`, absent = 100). Default opacity of every widget surface |
+| Frosted glass | Slider, section "Widget surface" | Off · 2–24 px, step 2 (`glass`, absent or 0 = off). Backdrop blur of see-through widget surfaces |
+
+**Widget surface.** Both fields are optional Style values of `Design` (schema v1, additive); the default is stored as an absent key, and an absent key counts as the default when comparing with a preset. Built-in presets do not define them, so applying one resets them to 100 % / Off; own presets store them. Out of range is clamped and snapped to the step; a non-number is dropped on import (adjusted) and rejected by the server.
+
+- **Effective opacity** of a widget surface = its own Appearance › Opacity (a group's value merges in as the member's own) if set, else `surfaceOpacity`. It applies to the surface colour (the Panel role or a custom background colour) via `color-mix(… <op>%, transparent)`; content is never dimmed. Background "Transparent" paints no surface and no glass.
+- **Glass**: when `glass` > 0 and the effective opacity < 100, the surface gets `backdrop-filter: blur(<glass>px) saturate(1.2)` (with `-webkit-` prefix), painted on a `::before` layer behind the content (`isolation: isolate` on the frame), so the frame is neither a containing block for fixed descendants nor a backdrop root.
+- **Mechanism**: the root carries `--cd-surface-op`, `--cd-glass` and `--cd-surface-filter` (`rootVars`), so a design change re-renders no widget; a widget's own values are `--cd-w-op`, `--cd-w-base`, `--cd-w-bg` and `--cd-w-filter` on its wrapper (`appearanceStyle`). Widgets that paint their own panel inside a bare frame (Text and Markdown "On panel") use the class `cd-surface`, which gets the same surface, glass and "Reduce transparency" rules.
+- **Sections** with a background (Panel or a colour) mix it at `--cd-surface-op` but get no glass (a blurred section would become the backdrop root of its widgets). **Group frames** paint no surface and are unaffected.
+- **Reduced transparency**: under the app's "Reduce transparency" setting (`html[data-glass="off"]`), widget and section surfaces render at 100 % without blur; Transparent stays transparent. `prefers-reduced-transparency` is deliberately not applied to dashboards: the opacity is an explicit per-dashboard choice, and Windows reports `reduce` whenever "Transparency effects" is off.
+- **Hints** in the tab: "Glass shows only on widgets below 100 % opacity." when glass is on at 100 %; with an image background and opacity below 60 %, "Low opacity over a busy image can hurt legibility; frosted glass helps." (warning while glass is off, info otherwise).
 
 ### 8.6 Tab "Layout"
 
@@ -1382,7 +1393,7 @@ After a successful import: the new card appears first in the grid with one flash
 - **Targets:** handles are 9 px visually with a 24 px hit area (44 px under `pointer: coarse`); action-bar buttons 26 px (44 px coarse).
 - **Colour independence:** selection is outline plus handles; drop validity is colour plus icon plus tag text; "Auto" vs "Custom" is a text tag vs a dot with a tooltip and an accessible name; modified settings have the dot and the accessible label "modified".
 - **User themes and contrast:** the contrast check (§8.2) and the contrast pill in the colour popover warn below 4.5 : 1 (text) and 3 : 1 (marks). "High Contrast" is a one-click accessible preset. Editor chrome always uses app tokens, never the dashboard theme, and is not scaled with the canvas, so the editor stays legible whatever the user designs and at every zoom level. This is guaranteed by construction: the chrome layer lies outside the themed and scaled element (§5.4.3).
-- **Motion and transparency:** all editor animations respect the motion setting (§14); glass on the control pill follows the transparency setting.
+- **Motion and transparency:** all editor animations respect the motion setting (§14); glass on the control pill follows the transparency setting; see-through widget and section surfaces and their frosted glass (§8.5) render opaque and unblurred under the app's "Reduce transparency" setting (not under the operating system's preference, see §8.5).
 - **Presentation:** the hint and the control pill are reachable by keyboard (any key shows the pill and focuses it); `Esc` always exits.
 - **Charts** keep `role="img"` with a text summary and "Show as table" (DS §13) in view mode.
 - **Zoom:** the editor works at 200 % browser zoom; below 1024 px effective width it switches to overlay panels as in §5.1.

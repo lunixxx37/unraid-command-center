@@ -8,6 +8,8 @@ import {
   assetUrl,
   backgroundStyle,
   cssColor,
+  effectiveGlass,
+  effectiveSurfaceOpacity,
   effectiveZoom,
   imageFocus,
   imageLayerStyle,
@@ -44,6 +46,29 @@ describe('rootVars / backgroundStyle', () => {
     expect(v['--cc-bg-1']).toBeTruthy();
     expect(v['--cd-highlight']).toBeTruthy();
     expect(v['--cd-sec-space']).toBe('2rem');
+  });
+
+  it('puts surface opacity and glass on the root (defaults: opaque, no glass)', () => {
+    let v = rootVars(base);
+    expect(v['--cd-surface-op']).toBe('100%');
+    expect(v['--cd-glass']).toBe('none');
+    expect(v['--cd-surface-filter']).toBe('none');
+    v = rootVars({ ...base, surfaceOpacity: 65, glass: 10 });
+    expect(v['--cd-surface-op']).toBe('65%');
+    expect(v['--cd-glass']).toBe('blur(10px) saturate(1.2)');
+    expect(v['--cd-surface-filter']).toBe('var(--cd-glass)');
+    // glass without see-through surfaces: available to widgets with an own opacity, not on opaque defaults
+    v = rootVars({ ...base, glass: 10 });
+    expect(v['--cd-glass']).toBe('blur(10px) saturate(1.2)');
+    expect(v['--cd-surface-filter']).toBe('none');
+    // see-through without glass
+    v = rootVars({ ...base, surfaceOpacity: 50, glass: 0 });
+    expect(v['--cd-surface-op']).toBe('50%');
+    expect(v['--cd-surface-filter']).toBe('none');
+    // out of range values are clamped
+    v = rootVars({ ...base, surfaceOpacity: 3, glass: 99 });
+    expect(v['--cd-surface-op']).toBe('20%');
+    expect(v['--cd-glass']).toBe('blur(24px) saturate(1.2)');
   });
 
   it('paints raster dots only when switched on', () => {
@@ -200,7 +225,10 @@ describe('appearanceStyle', () => {
 
   it('maps surface, spacing and shadow to --cd-w-* properties', () => {
     const { vars, chartColors } = appearanceStyle({ background: hex('102030'), opacity: 60, borderWidth: 0, radius: 30, shadow: 'raised', padding: { t: 4, r: 8, b: 4, l: 8 } });
-    expect(vars['--cd-w-bg']).toBe(`color-mix(in srgb, ${hex('102030')} 60%, transparent)`);
+    expect(vars['--cd-w-base']).toBe(hex('102030'));
+    expect(vars['--cd-w-op']).toBe('60%');
+    expect(vars['--cd-w-filter']).toBe('var(--cd-glass)');
+    expect(vars['--cd-w-bg']).toBeUndefined();
     expect(vars['--cd-w-border-w']).toBe('0px');
     expect(vars['--cd-w-radius']).toBe('24px');
     expect(vars['--cd-w-shadow']).toBe('var(--cc-shadow-raised)');
@@ -223,8 +251,42 @@ describe('appearanceStyle', () => {
     expect(vars['--cc-series-1']).toBe('var(--cc-accent)');
   });
 
-  it('transparent background ignores the opacity', () => {
-    expect(appearanceStyle({ background: 'transparent', opacity: 40 }).vars['--cd-w-bg']).toBe('transparent');
+  it('transparent background ignores the opacity and opts out of the glass', () => {
+    const { vars } = appearanceStyle({ background: 'transparent', opacity: 40 });
+    expect(vars['--cd-w-bg']).toBe('transparent');
+    expect(vars['--cd-w-filter']).toBe('none');
+    expect(vars['--cd-w-op']).toBeUndefined();
+    expect(vars['--cd-w-base']).toBeUndefined();
+  });
+
+  it('surface precedence: a colour alone follows the dashboard opacity, an own opacity replaces it', () => {
+    // colour without own opacity: only the base colour, the opacity and glass come from the root
+    expect(appearanceStyle({ background: 'role:accent' }).vars).toEqual({ '--cd-w-base': 'var(--cd-highlight)' });
+    // own opacity 100 is written too, so the dashboard default never applies (and no blur on an opaque surface)
+    expect(appearanceStyle({ opacity: 100 }).vars).toEqual({ '--cd-w-op': '100%', '--cd-w-filter': 'none' });
+    expect(appearanceStyle({ opacity: 55 }).vars).toEqual({ '--cd-w-op': '55%', '--cd-w-filter': 'var(--cd-glass)' });
+    // clamped like the stored range; a non-number follows the dashboard
+    expect(appearanceStyle({ opacity: 5 }).vars['--cd-w-op']).toBe('20%');
+    expect(appearanceStyle({ opacity: Number.NaN }).vars).toEqual({});
+    // surface values never ask for a nested chart theme
+    expect(appearanceStyle({ background: hex('102030'), opacity: 50 }).chartColors).toBe(false);
+  });
+
+  it('effectiveSurfaceOpacity / effectiveGlass: widget override vs dashboard default', () => {
+    const plain = defaultDesign('midnight');
+    const frosted: Design = { ...plain, surfaceOpacity: 60, glass: 12 };
+    expect(effectiveSurfaceOpacity(undefined, plain)).toBe(100);
+    expect(effectiveSurfaceOpacity(undefined, frosted)).toBe(60);
+    expect(effectiveSurfaceOpacity({ background: hex('102030') }, frosted)).toBe(60);
+    expect(effectiveSurfaceOpacity({ opacity: 100 }, frosted)).toBe(100);
+    expect(effectiveSurfaceOpacity({ opacity: 35 }, plain)).toBe(35);
+    expect(effectiveSurfaceOpacity({}, { ...plain, surfaceOpacity: 5 })).toBe(20);
+    expect(effectiveGlass(undefined, frosted)).toBe(12);
+    expect(effectiveGlass({ opacity: 100 }, frosted)).toBe(0);
+    expect(effectiveGlass({ background: 'transparent' }, frosted)).toBe(0);
+    expect(effectiveGlass({ opacity: 70 }, { ...plain, glass: 8 })).toBe(8);
+    expect(effectiveGlass(undefined, { ...plain, glass: 8 })).toBe(0);
+    expect(effectiveGlass({ opacity: 70 }, plain)).toBe(0);
   });
 
   it('merges group appearance under member values', () => {

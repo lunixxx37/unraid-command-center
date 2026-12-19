@@ -385,6 +385,11 @@ function designCore(ctx: Ctx, d: Record<string, unknown>, path: string): DesignC
     valueSize: oneOf(ctx, d.valueSize, p('valueSize'), ['S', 'M', 'L'] as const),
     headerDensity: oneOf(ctx, d.headerDensity, p('headerDensity'), ['normal', 'compact'] as const),
   };
+  // optional Style values (absent = 100 % / no glass): clamped and snapped to their step, omitted when absent
+  const surfaceOpacity = optNum(ctx, d.surfaceOpacity, p('surfaceOpacity'), 20, 100, 5);
+  if (surfaceOpacity !== undefined) out.surfaceOpacity = surfaceOpacity;
+  const glass = optNum(ctx, d.glass, p('glass'), 0, 24, 2);
+  if (glass !== undefined) out.glass = glass;
   if (d.pins !== undefined && d.pins !== null) {
     const pins: Record<string, string> = {};
     const entries = Object.entries(obj(ctx, d.pins, p('pins')));

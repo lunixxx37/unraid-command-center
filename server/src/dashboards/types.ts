@@ -104,6 +104,10 @@ export interface DesignCore {
   radius: number;
   shadow: 0 | 1 | 2 | 3;
   borderWidth: 0 | 1 | 2;
+  /** default opacity of every widget surface in %, 20-100 step 5; absent = 100 */
+  surfaceOpacity?: number;
+  /** frosted-glass backdrop blur in px, 0-24 step 2; absent or 0 = off */
+  glass?: number;
   gap: number;
   outer: number;
   padding: 'compact' | 'comfortable' | 'spacious';

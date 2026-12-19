@@ -12,10 +12,19 @@ export type BuiltinPresetId = Exclude<PresetId, `custom:${string}`>;
 /** Design fields a preset sets ("Theme" and "Style" tabs). */
 export const STYLE_KEYS = [
   'base', 'roles', 'pins', 'rasterDots', 'radius', 'shadow', 'borderWidth', 'gap', 'outer', 'padding', 'font', 'numbers',
-  'sizeScale', 'titleStyle', 'valueSize', 'headerDensity',
+  'sizeScale', 'titleStyle', 'valueSize', 'headerDensity', 'surfaceOpacity', 'glass',
 ] as const satisfies readonly (keyof Design)[];
 export type StyleKey = (typeof STYLE_KEYS)[number];
 export type PresetStyle = Pick<Design, StyleKey>;
+
+/**
+ * Optional Style values and the value their absence means. Built-in presets do not set them (100 % / no glass);
+ * a style without the key resets the design to that default, and absent equals the default when comparing.
+ */
+export const OPTIONAL_STYLE_DEFAULTS = { surfaceOpacity: 100, glass: 0 } as const satisfies Partial<Record<StyleKey, number>>;
+type OptionalStyleKey = keyof typeof OPTIONAL_STYLE_DEFAULTS;
+const OPTIONAL_STYLE_KEYS = Object.keys(OPTIONAL_STYLE_DEFAULTS) as OptionalStyleKey[];
+const isOptionalStyleKey = (k: StyleKey): k is OptionalStyleKey => (OPTIONAL_STYLE_KEYS as StyleKey[]).includes(k);
 
 /** Design fields of the "Layout" tab, never touched by a preset. */
 export const LAYOUT_KEYS = ['width', 'maxWidth', 'align', 'sectionSpacing', 'sidebar', 'foldGuide'] as const satisfies readonly (keyof Design)[];
@@ -127,9 +136,11 @@ export function presetCharacterSource(id: BuiltinPresetId): string {
   return CHARACTER[id];
 }
 
-/** Deep copy of a preset style (roles and pins are fresh objects). */
+/** Deep copy of a preset style (roles and pins are fresh objects; absent optional values have no key). */
 function cloneStyle(s: PresetStyle): PresetStyle {
-  return { ...s, roles: { ...s.roles }, pins: s.pins ? { ...s.pins } : undefined };
+  const out: PresetStyle = { ...s, roles: { ...s.roles }, pins: s.pins ? { ...s.pins } : undefined };
+  for (const k of OPTIONAL_STYLE_KEYS) if (out[k] === undefined) delete out[k];
+  return out;
 }
 
 type CustomPreset = DashboardPrefs['customPresets'][number];
@@ -159,7 +170,10 @@ export function applyPreset(design: Design, id: PresetId | string, custom?: read
   const builtin = getPreset(id);
   let background: Background = design.background;
   if (design.background.kind !== 'image' && builtin) background = { ...builtin.background };
-  return { ...design, ...style, preset: id as PresetId, background };
+  const out: Design = { ...design, ...style, preset: id as PresetId, background };
+  // optional Style values the preset does not set fall back to their default (no key)
+  for (const k of OPTIONAL_STYLE_KEYS) if (style[k] === undefined) delete out[k];
+  return out;
 }
 
 function sameJson(a: unknown, b: unknown): boolean {
@@ -175,6 +189,8 @@ export function isPresetEdited(design: Design, custom?: readonly CustomPreset[])
       if (ROLE_KEYS.some((r) => normalizeColor(design.roles[r]) !== normalizeColor(style.roles[r]))) return true;
     } else if (k === 'pins') {
       if (!sameJson(sortKeys(design.pins ?? {}), sortKeys(style.pins ?? {}))) return true;
+    } else if (isOptionalStyleKey(k)) {
+      if ((design[k] ?? OPTIONAL_STYLE_DEFAULTS[k]) !== (style[k] ?? OPTIONAL_STYLE_DEFAULTS[k])) return true;
     } else if (!sameJson(design[k], style[k])) return true;
   }
   return false;

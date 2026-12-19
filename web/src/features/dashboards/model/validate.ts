@@ -271,6 +271,20 @@ class Normalizer {
     return r;
   }
 
+  /**
+   * Optional number: absent or null → undefined (no key); a non-number is dropped (adjusted); otherwise clamped
+   * to [min, max] and rounded to `step` like num().
+   */
+  optNum(o: JsonObject, key: string, path: string, min: number, max: number, step: number): number | undefined {
+    const v = own(o, key);
+    if (v === undefined || v === null) return undefined;
+    if (typeof v !== 'number' || !Number.isFinite(v)) {
+      this.adjusted(`${path}.${key}`, MSG.value);
+      return undefined;
+    }
+    return this.num(o, key, path, min, max, step, min);
+  }
+
   text(v: unknown, path: string, max: number, multiline = false): string | undefined {
     if (v === undefined || v === null) return undefined;
     if (typeof v !== 'string') {
@@ -601,6 +615,13 @@ class Normalizer {
     d.radius = this.num(o, 'radius', path, 0, 24, 1, base.radius);
     d.shadow = this.enumOf(o, 'shadow', path, [0, 1, 2, 3] as const, base.shadow);
     d.borderWidth = this.enumOf(o, 'borderWidth', path, [0, 1, 2] as const, base.borderWidth);
+    // optional Style values: absent → no key (100 % / no glass)
+    const surfaceOpacity = this.optNum(o, 'surfaceOpacity', path, 20, 100, 5);
+    if (surfaceOpacity === undefined) delete d.surfaceOpacity;
+    else d.surfaceOpacity = surfaceOpacity;
+    const glass = this.optNum(o, 'glass', path, 0, 24, 2);
+    if (glass === undefined) delete d.glass;
+    else d.glass = glass;
     d.gap = this.num(o, 'gap', path, 0, 32, 4, base.gap);
     d.outer = this.num(o, 'outer', path, 0, 48, 4, base.outer);
     d.padding = this.enumOf(o, 'padding', path, ['compact', 'comfortable', 'spacious'] as const, base.padding);

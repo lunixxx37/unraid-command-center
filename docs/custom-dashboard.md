@@ -187,7 +187,7 @@ Every widget has the **General** and **Appearance** tabs. Data widgets add **Dat
 
 Position, size and device visibility are in the frame strip above the tabs.
 
-**Appearance** (each value defaults to *Theme*, so it follows the dashboard design): background (theme panel, transparent or a colour), surface opacity 20–100 %, border colour and width (0, 1, 2 px), radius 0–24 px, shadow (theme, none, soft, raised), padding (theme, compact, comfortable or custom per side 0–32 px), text colour, font, value size (S–XL), title style (micro label or sentence case), icon (about 120 curated icons) and accent colour. Hatching, status colours, the live mark and the focus ring cannot be changed. Widgets that draw no panel in their current variant (for example Text "Plain") show a note instead of the surface settings.
+**Appearance** (each value defaults to *Theme*, so it follows the dashboard design): background (theme panel, transparent or a colour), surface opacity 20–100 % (without an own value it follows the dashboard's **Widget opacity**, see [Widget surface](#widget-surface)), border colour and width (0, 1, 2 px), radius 0–24 px, shadow (theme, none, soft, raised), padding (theme, compact, comfortable or custom per side 0–32 px), text colour, font, value size (S–XL), title style (micro label or sentence case), icon (about 120 curated icons) and accent colour. Hatching, status colours, the live mark and the focus ring cannot be changed. Widgets that draw no panel in their current variant (for example Text "Plain") show a note instead of the surface settings.
 
 **Data** (depends on the widget): the source instance (interface, disk, container, sensor, service, GPU; "Auto" where the widget can choose, such as the main interface or the top N), time range, update interval (Live, 5 s, 10 s, 30 s, 1 min; it throttles redraws and never polls faster than the source delivers), format, unit (bit/s or B/s, °C or °F, GB or GiB) and decimals. A stored instance that no longer exists is listed as "<name> · missing".
 
@@ -265,6 +265,21 @@ Status colours (ok, warning, critical, info) and the hatching that marks unavail
 | Title style | Micro label · Sentence case |
 | Value size | S · M · L |
 | Header density | Normal (40 px) · Compact (32 px) |
+| Widget opacity | 20–100 %, step 5 (default 100 %): the opacity of every widget surface |
+| Frosted glass | Off · 2–24 px, step 2 (default Off): blurs what lies behind see-through widgets |
+
+#### Widget surface
+
+**Widget opacity** and **Frosted glass** (section "Widget surface" of the Style tab) make all widget panels, for example "RAM Usage" or "Storage Overview", see-through at once, so a background image or gradient shows through.
+
+- Only the surface colour becomes see-through: the theme Panel colour, or a widget's custom background colour. Text, charts and icons are never dimmed.
+- A widget's own **Appearance › Opacity** wins over the dashboard value, also when it is 100 %. Without an own value, Appearance shows "Follows the dashboard: 70 %" and the slider has a tick at the dashboard value; moving the slider back to exactly that value removes the own value, so the widget follows the dashboard again. An opacity set on a group counts as its members' own value; a member's own value still wins. For a group member without an own value, Appearance shows "Follows the group: 40 %" (or the dashboard value when the group sets none), and moving the slider back to exactly that value removes the member's own value; any other value, the dashboard's included, is kept as the member's own.
+- Widgets whose background is **Transparent** stay fully transparent and never get glass.
+- **Frosted glass** blurs (and slightly saturates) what lies behind every widget whose opacity is below 100 %, whether that comes from the dashboard or from the widget itself. On an opaque widget it has no effect; the tab notes "Glass shows only on widgets below 100 % opacity." The blur costs GPU time, which can matter on slow wall displays.
+- **Sections** with a background (Panel or a colour) follow the dashboard's Widget opacity as well, but get no glass, so the widgets on them can still blur the image behind. Widgets on such a section show the section's tint behind them. Group frames paint no surface and do not change.
+- With an image background and a Widget opacity below 60 %, a note warns that legibility may suffer (a plain hint once glass is on).
+- When **Reduce transparency** is switched on in the app's Settings (Appearance), widget and section surfaces are drawn at full opacity and without blur. Transparent widgets stay transparent. The operating system's transparency setting (for example Windows "Transparency effects") does not affect dashboards, because their opacity is chosen explicitly.
+- Both values are Style values: applying a preset replaces them (the built-in presets use 100 % and Off), **Reset style to preset** restores them, and **Save current style as my preset** includes them.
 
 ### Layout tab
 
@@ -288,6 +303,8 @@ Status colours (ok, warning, critical, info) and the hatching that marks unavail
 | Image | Drop a file or "Choose image" ("Replace image" once one is set); fit (Cover, Contain, Tile); placement (focal point, zoom, 3 × 3 presets, "Position on canvas", "Reset position"); dim 0–90 % (a scrim in the background colour, default 55 %); blur 0–24 px; "Fixed while scrolling"; Remove image |
 
 The **Background image** button in the Dashboard panel (nothing selected, Build mode) switches to Design mode with the Background tab open.
+
+**Tip:** to let the image show through the widgets, lower **Widget opacity** in the Style tab and add some **Frosted glass** (see [Widget surface](#widget-surface)).
 
 #### Choosing an image
 

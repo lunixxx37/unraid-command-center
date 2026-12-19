@@ -95,7 +95,9 @@
 .cd-section[data-cd-bg="1"] {
   padding: var(--cc-panel-pad);
   border-radius: var(--cc-radius-lg);
-  background: var(--cd-sec-bg);
+  /* the section's panel or colour follows the dashboard surface opacity (no glass: a blurred section would
+     become the backdrop root of the widgets on it) */
+  background: color-mix(in srgb, var(--cd-sec-bg) var(--cd-surface-op, 100%), transparent);
 }
 .cd-section[data-cd-hidden="1"] { opacity: 0.45; outline: 1px dashed var(--cc-line-2); outline-offset: 0.25rem; border-radius: var(--cc-radius-lg); }
 .cd-sec-head {
@@ -211,12 +213,41 @@
   font-family: var(--cc-font-sans);
 }
 .cd-fw > .cd-frame { width: 100%; height: 100%; box-sizing: border-box; }
+/* Surface (§5.6.4, §8.5 surface opacity and glass): the widget's colour (--cd-w-base, else the panel colour) at
+   the widget's own opacity (--cd-w-op), else at the dashboard's (--cd-surface-op on the root); 'transparent'
+   sets --cd-w-bg. Only the surface is mixed, never the content. Glass is a backdrop filter on a pseudo layer
+   behind the content (the frame itself stays no containing block for fixed descendants and no backdrop root);
+   isolation keeps that layer above the frame's own background. .cd-surface: the same surface for widgets that
+   paint their own panel inside a bare frame (e.g. Text "On panel"). */
+.cd-frame.cc-panel,
+.cd-fw .cd-surface {
+  position: relative;
+  isolation: isolate;
+  background: var(--cd-w-bg, color-mix(in srgb, var(--cd-w-base, var(--cc-surface-1)) var(--cd-w-op, var(--cd-surface-op, 100%)), transparent));
+}
+.cd-frame.cc-panel::before,
+.cd-fw .cd-surface::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  pointer-events: none;
+  -webkit-backdrop-filter: var(--cd-w-filter, var(--cd-surface-filter, none));
+  backdrop-filter: var(--cd-w-filter, var(--cd-surface-filter, none));
+}
 .cd-frame.cc-panel {
-  background: var(--cd-w-bg, var(--cc-surface-1));
   border-width: var(--cd-w-border-w, var(--cd-border-w, 1px));
   border-color: var(--cd-w-border, var(--cc-line-1));
   border-radius: var(--cd-w-radius, var(--cc-radius-lg));
 }
+/* Reduce transparency (the app's Settings switch): opaque surfaces, no blur. The custom properties are
+   re-declared on the surface itself, below the inline ones of the root and the widget wrapper. The operating
+   system's prefers-reduced-transparency is deliberately NOT applied here: surface opacity and glass are an
+   explicit choice made for this dashboard (Windows reports "reduce" whenever Transparency effects is off). */
+html[data-glass="off"] .cd-frame.cc-panel,
+html[data-glass="off"] .cd-fw .cd-surface,
+html[data-glass="off"] .cd-section[data-cd-bg="1"] { --cd-surface-op: 100%; --cd-w-op: 100%; --cd-w-filter: none; --cd-surface-filter: none; }
 .cd-frame.cc-panel:not([data-glow]):not([data-status]) { box-shadow: var(--cd-w-shadow, var(--cc-shadow-panel)); }
 /* critical glow (§8.3): presentation only, on widgets whose content reports a critical state (setStatus) */
 .cd-root[data-cd-mode="present"] .cd-frame.cc-panel[data-glow="crit"] { box-shadow: var(--cc-shadow-panel), var(--cc-glow-crit); }

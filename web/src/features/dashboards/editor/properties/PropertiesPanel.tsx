@@ -58,7 +58,7 @@ export function PropertiesPanel() {
       <WidgetPanel key={f.item.id} found={f as FoundItem & { item: WidgetItem }} design={doc.design} />
     );
   } else if (found.length > 1) {
-    body = <MultiPanel items={found.map((f) => f.item as SectionItem)} design={doc.design} />;
+    body = <MultiPanel items={found.map((f) => f.item as SectionItem)} inherited={found.map((f) => f.group?.appearance)} design={doc.design} />;
   } else if (selection.section && doc.sections.some((s) => s.id === selection.section)) {
     const index = doc.sections.findIndex((s) => s.id === selection.section);
     body = <SectionPanel key={selection.section} section={doc.sections[index]} index={index} count={doc.sections.length} design={doc.design} />;

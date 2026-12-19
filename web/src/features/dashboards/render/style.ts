@@ -52,11 +52,58 @@ const rem = (px: number) => `${Math.round((px / 16) * 10000) / 10000}rem`;
 // ---------------------------------------------------------------------------------------------------------------
 // Dashboard root
 
-/** Inline custom properties of the dashboard root: every derived theme token plus the feature's own values. */
+/**
+ * Inline custom properties of the dashboard root: every derived theme token plus the feature's own values.
+ * Surface opacity and glass (Design › Style) are root properties, so changing them re-renders no widget:
+ * - --cd-surface-op: default opacity of every widget surface ('60%'); a widget's own Opacity overrides it.
+ * - --cd-glass: the backdrop filter of see-through surfaces ('blur(12px) saturate(1.2)'), or 'none'.
+ * - --cd-surface-filter: the backdrop filter of widgets without an own Opacity: --cd-glass when the default
+ *   opacity is below 100 %, else 'none' (an opaque surface needs no blur).
+ */
 export function rootVars(design: Design): CssVars {
   const vars: CssVars = { ...deriveTheme(design) };
   vars['--cd-sec-space'] = rem(clamp(Number(design.sectionSpacing), 0, 64, 20));
+  const op = designSurfaceOpacity(design);
+  const glass = designGlass(design);
+  vars['--cd-surface-op'] = `${op}%`;
+  vars['--cd-glass'] = glass > 0 ? `blur(${glass}px) saturate(1.2)` : 'none';
+  vars['--cd-surface-filter'] = glass > 0 && op < 100 ? 'var(--cd-glass)' : 'none';
   return vars;
+}
+
+/** Dashboard default surface opacity in % (20–100, absent or invalid = 100). */
+function designSurfaceOpacity(design: Design): number {
+  return design.surfaceOpacity === undefined ? 100 : Math.round(clamp(Number(design.surfaceOpacity), 20, 100, 100));
+}
+
+/** Backdrop blur of the dashboard in px (0–24, absent or invalid = 0 = off). */
+function designGlass(design: Design): number {
+  return design.glass === undefined ? 0 : Math.round(clamp(Number(design.glass), 0, 24, 0));
+}
+
+/** A widget's own surface opacity in % (20–100), or undefined when it follows the dashboard. */
+function ownOpacity(a: Appearance | undefined): number | undefined {
+  const v: unknown = a?.opacity;
+  if (typeof v !== 'number' || !Number.isFinite(v)) return undefined;
+  return Math.round(clamp(v, 20, 100, 100));
+}
+
+/**
+ * Surface opacity a widget is rendered with, in %: its own Appearance › Opacity when set, else the dashboard's
+ * Style › Surface opacity (absent = 100). Group appearance counts as the widget's own when passed merged
+ * (mergeAppearance). A 'transparent' background is not reflected here (it paints no surface at all).
+ */
+export function effectiveSurfaceOpacity(a: Appearance | undefined, design: Design): number {
+  return ownOpacity(a) ?? designSurfaceOpacity(design);
+}
+
+/**
+ * Backdrop blur in px a widget surface gets: the dashboard's glass when the widget's effective opacity is below
+ * 100 % and its background is not 'transparent', else 0.
+ */
+export function effectiveGlass(a: Appearance | undefined, design: Design): number {
+  if (a?.background === 'transparent') return 0;
+  return effectiveSurfaceOpacity(a, design) < 100 ? designGlass(design) : 0;
 }
 
 export type ImageBg = Extract<Background, { kind: 'image' }>;
@@ -269,17 +316,28 @@ const W_PADDING: Record<'compact' | 'comfortable', number> = { compact: PADDING_
  * CSS custom properties of a widget's Appearance overrides (§5.6.4). Every field is optional and absent means
  * "follow the dashboard theme". dashboard.css consumes the --cd-w-* properties; text colour, accent and font
  * override the theme tokens on the wrapper so the widget content follows without knowing.
+ *
+ * Surface: the frame paints color-mix(--cd-w-base | panel colour, --cd-w-op | dashboard --cd-surface-op).
+ * - background 'transparent' → --cd-w-bg: transparent and --cd-w-filter: none (no surface, no glass);
+ * - a colour → --cd-w-base (it still takes the dashboard opacity unless the widget has its own);
+ * - own opacity → --cd-w-op ('100%' too, so the dashboard default never applies) and --cd-w-filter: the
+ *   dashboard glass below 100 %, else none.
  */
 export function appearanceStyle(a: Appearance | undefined): AppearanceStyle {
   const vars: CssVars = {};
   if (!a) return { vars, chartColors: false };
   // Surface
-  if (a.background === 'transparent') vars['--cd-w-bg'] = 'transparent';
-  else {
+  if (a.background === 'transparent') {
+    vars['--cd-w-bg'] = 'transparent';
+    vars['--cd-w-filter'] = 'none';
+  } else {
     const base = a.background !== undefined ? cssColor(a.background) : null;
-    const op = a.opacity === undefined ? 100 : clamp(Number(a.opacity), 20, 100, 100);
-    if (op < 100) vars['--cd-w-bg'] = `color-mix(in srgb, ${base ?? 'var(--cc-surface-1)'} ${op}%, transparent)`;
-    else if (base) vars['--cd-w-bg'] = base;
+    if (base) vars['--cd-w-base'] = base;
+    const op = ownOpacity(a);
+    if (op !== undefined) {
+      vars['--cd-w-op'] = `${op}%`;
+      vars['--cd-w-filter'] = op < 100 ? 'var(--cd-glass)' : 'none';
+    }
   }
   put(vars, '--cd-w-border', a.borderColor !== undefined ? cssColor(a.borderColor) : null);
   if (a.borderWidth === 0 || a.borderWidth === 1 || a.borderWidth === 2) vars['--cd-w-border-w'] = `${a.borderWidth}px`;

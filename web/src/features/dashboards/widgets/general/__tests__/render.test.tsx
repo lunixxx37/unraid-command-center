@@ -172,6 +172,8 @@ describe('content from the payloads', () => {
     ['log.warnings', 'list', 'warning row'],
     ['gen.text', 'plain', 'Hello &lt;b&gt;', { text: 'Hello <b>' }],
     ['gen.markdown', 'on-panel', '<strong', { content: '**bold**' }],
+    // "On panel" paints the shared widget surface (dashboard opacity and glass, §8.5)
+    ['gen.text', 'on-panel', 'cd-surface', { text: 'Hi' }],
     ['gen.header', 'title-with-host-name-and-system-status', 'tower'],
     ['gen.header', 'title-with-subtitle', 'Sub', { title: 'Main', subtitle: 'Sub' }],
     ['gen.divider', 'with-label', 'Area', { label: 'Area' }],

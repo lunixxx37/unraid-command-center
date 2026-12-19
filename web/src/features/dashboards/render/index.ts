@@ -11,6 +11,8 @@ export {
   backgroundStyle,
   appearanceStyle,
   mergeAppearance,
+  effectiveSurfaceOpacity,
+  effectiveGlass,
   ANCHOR_FOCUS,
   imageFocus,
   nearestAnchor,

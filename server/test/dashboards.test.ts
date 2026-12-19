@@ -316,6 +316,37 @@ describe('validateDoc', () => {
       if (!r.ok) expect(r.issues[0].path).toMatch(/^design\.background\.(focusX|focusY|zoom)$/);
     }
   });
+
+  it('validates the surface opacity and glass of the design', () => {
+    const designOf = (extra: Record<string, unknown>) => {
+      const d = makeDoc();
+      Object.assign(d.design, extra);
+      const r = validateDoc(d);
+      return r.ok ? (r.value.design as unknown as Record<string, unknown>) : null;
+    };
+    // absent or null: no keys are written
+    for (const extra of [{}, { surfaceOpacity: null, glass: null }]) {
+      const d = designOf(extra);
+      expect(d).not.toBeNull();
+      expect('surfaceOpacity' in d! || 'glass' in d!).toBe(false);
+    }
+    // valid values are kept
+    expect(designOf({ surfaceOpacity: 65, glass: 12 })).toMatchObject({ surfaceOpacity: 65, glass: 12 });
+    expect(designOf({ surfaceOpacity: 100, glass: 0 })).toMatchObject({ surfaceOpacity: 100, glass: 0 });
+    // out of range: clamped; off-step: snapped
+    expect(designOf({ surfaceOpacity: 5, glass: -4 })).toMatchObject({ surfaceOpacity: 20, glass: 0 });
+    expect(designOf({ surfaceOpacity: 180, glass: 99 })).toMatchObject({ surfaceOpacity: 100, glass: 24 });
+    expect(designOf({ surfaceOpacity: 63, glass: 7.2 })).toMatchObject({ surfaceOpacity: 65, glass: 8 });
+    expect(designOf({ surfaceOpacity: 97.6, glass: 23 })).toMatchObject({ surfaceOpacity: 100, glass: 24 });
+    // a wrong type is an issue like every other number field
+    for (const extra of [{ surfaceOpacity: '50' }, { glass: true }, { glass: {} }]) {
+      const d = makeDoc();
+      Object.assign(d.design, extra);
+      const r = validateDoc(d);
+      expect(r.ok).toBe(false);
+      if (!r.ok) expect(r.issues[0].path).toMatch(/^design\.(surfaceOpacity|glass)$/);
+    }
+  });
 });
 
 describe('validatePrefs', () => {
@@ -331,6 +362,21 @@ describe('validatePrefs', () => {
     expect(ok.ok).toBe(true);
     const tooMany = Array.from({ length: LIMITS.customPresets + 1 }, (_, i) => ({ id: `p${i}`, name: `P${i}`, design: core }));
     expect(validatePrefs({ rotation: { ids: [], intervalS: 30 }, customPresets: tooMany }, new Set()).ok).toBe(false);
+  });
+
+  it('keeps the surface opacity and glass of custom presets (clamped, omitted when absent)', () => {
+    const { background, width, maxWidth, align, sectionSpacing, sidebar, foldGuide, ...core } = makeDoc().design;
+    void [background, width, maxWidth, align, sectionSpacing, sidebar, foldGuide];
+    const prefsOf = (extra: Record<string, unknown>) =>
+      validatePrefs({ rotation: { ids: [], intervalS: 30 }, customPresets: [{ id: 'mine', name: 'Mine', design: { ...core, ...extra } }] }, new Set());
+    let r = prefsOf({ surfaceOpacity: 72, glass: 9 });
+    expect(r.ok && r.value.customPresets[0].design).toMatchObject({ surfaceOpacity: 70, glass: 10 });
+    r = prefsOf({});
+    expect(r.ok).toBe(true);
+    if (r.ok) expect('surfaceOpacity' in r.value.customPresets[0].design || 'glass' in r.value.customPresets[0].design).toBe(false);
+    r = prefsOf({ glass: 'strong' });
+    expect(r.ok).toBe(false);
+    if (!r.ok) expect(r.issues[0].path).toBe('customPresets[0].design.glass');
   });
 });
 

@@ -18,7 +18,7 @@ const SURFACE_VARIANTS: Option[] = [
 export function Surface({ onPanel, className = '', children }: { onPanel: boolean; className?: string; children: ReactNode }) {
   return (
     <div
-      className={`h-full min-h-0 w-full overflow-hidden ${onPanel ? 'rounded-[var(--cc-radius-lg)] border-[length:var(--cd-border-w,1px)] border-line-1 bg-surface-1 px-[var(--cc-panel-pad,1rem)] py-3 shadow-panel' : ''} ${className}`}
+      className={`h-full min-h-0 w-full overflow-hidden ${onPanel ? 'rounded-[var(--cc-radius-lg)] border-[length:var(--cd-border-w,1px)] cd-surface border-line-1 px-[var(--cc-panel-pad,1rem)] py-3 shadow-panel' : ''} ${className}`}
     >
       {children}
     </div>

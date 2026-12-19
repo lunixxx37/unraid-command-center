@@ -12,11 +12,16 @@ import { SegField, segFits } from './controls';
 import { Row, Section } from './parts';
 import { concreteColor, isBareItem, isMixed, panelContrast, patchAppearance, rolesOf, shared, themeSwatches, useRecentColors, type Mixed } from './shared';
 import { getWidgetType } from '../../widgets/registry';
+import { effectiveSurfaceOpacity } from '../../render';
 
 type Key = keyof Appearance;
 const THEME = '__theme';
 
-export function AppearanceTab({ items, design, memoryKey, dashboardId, groupNote }: { items: SectionItem[]; design: Design; memoryKey: string; dashboardId: string | null; groupNote?: boolean }) {
+/**
+ * `inherited[i]` is the appearance items[i] inherits (its group's, for a group member; index-aligned with `items`).
+ * The renderer merges it under the item's own values (mergeAppearance), so the inherited opacity comes from there.
+ */
+export function AppearanceTab({ items, design, memoryKey, dashboardId, groupNote, inherited }: { items: SectionItem[]; design: Design; memoryKey: string; dashboardId: string | null; groupNote?: boolean; inherited?: readonly (Appearance | undefined)[] }) {
   const [recent, pushRecent] = useRecentColors(dashboardId);
   const ids = items.map((i) => i.id);
   const get = <K extends Key>(k: K): Mixed<Appearance[K] | undefined> => shared(items.map((i) => i.appearance?.[k]));
@@ -25,20 +30,22 @@ export function AppearanceTab({ items, design, memoryKey, dashboardId, groupNote
   // surface values have nothing to apply to, so the section is replaced by a note (stored values are kept)
   const bareAll = items.length > 0 && items.every((i) => i.kind === 'widget' && isBareItem(getWidgetType(i.type), i));
 
-  const write = (patch: Partial<Record<Key, unknown>>, coalesce?: string) => {
+  /** `patch` is the same for every item, or per item (index in `items`). */
+  const write = (patch: Partial<Record<Key, unknown>> | ((index: number) => Partial<Record<Key, unknown>>), coalesce?: string) => {
+    const patchOf = typeof patch === 'function' ? patch : () => patch;
     const st = useEditor.getState();
     const name = items.length === 1 ? t('Change appearance of ‘{name}’', { name: itemName(items[0]) }) : tn(items.length, 'Change appearance of {n} item', 'Change appearance of {n} items');
     st.apply(
       name,
       (doc) => {
         let next = doc;
-        for (const id of ids) {
+        ids.forEach((id, i) => {
           const cur = findAppearance(next, id);
-          next = ops.updateItem(next, id, { appearance: patchAppearance(cur, patch) });
-        }
+          next = ops.updateItem(next, id, { appearance: patchAppearance(cur, patchOf(i)) });
+        });
         return next;
       },
-      { coalesceKey: `appearance:${ids.join(',')}:${coalesce ?? Object.keys(patch).join(',')}` },
+      { coalesceKey: `appearance:${ids.join(',')}:${coalesce ?? Object.keys(patchOf(0)).join(',')}` },
     );
   };
   const reset = (...keys: Key[]) => write(Object.fromEntries(keys.map((k) => [k, undefined])));
@@ -67,6 +74,20 @@ export function AppearanceTab({ items, design, memoryKey, dashboardId, groupNote
   const bg = get('background');
   const bgMode: string | null = isMixed(bg) ? null : bg === undefined ? THEME : bg === 'transparent' ? 'transparent' : 'custom';
   const opacity = get('opacity');
+  // without an own value the surface follows its group's opacity (group members, merged under the own values by
+  // the renderer) or else the dashboard's widget opacity (Design › Style › Widget surface)
+  const inheritedList = items.map((_, i) => effectiveSurfaceOpacity(inherited?.[i], design));
+  const fromGroup = items.map((_, i) => typeof inherited?.[i]?.opacity === 'number');
+  const inheritedShared = shared(inheritedList);
+  const inheritedOpacity = isMixed(inheritedShared) ? effectiveSurfaceOpacity(undefined, design) : inheritedShared;
+  const opacityInherited = !isMixed(opacity) && opacity === undefined;
+  const followsText = isMixed(inheritedShared)
+    ? null
+    : fromGroup.every(Boolean)
+      ? t('Follows the group: {n} %', { n: inheritedOpacity })
+      : fromGroup.some(Boolean)
+        ? t('Follows the group or the dashboard: {n} %', { n: inheritedOpacity })
+        : t('Follows the dashboard: {n} %', { n: inheritedOpacity });
   const borderWidth = get('borderWidth');
   const radius = get('radius');
   const shadow = get('shadow');
@@ -110,7 +131,17 @@ export function AppearanceTab({ items, design, memoryKey, dashboardId, groupNote
           )}
         </Row>
         {bgMode === 'custom' && <Row label={t('Colour')}>{() => colorField('background', t('Background colour'), 'role:panel')}</Row>}
-        <Row label={t('Opacity')} modified={modified('opacity')} onReset={() => reset('opacity')} help={t('Applies to the surface only; content is never dimmed.')}>
+        <Row
+          label={t('Opacity')}
+          modified={modified('opacity')}
+          onReset={() => reset('opacity')}
+          help={
+            <>
+              {opacityInherited && bgMode !== 'transparent' && followsText && <span className="block font-medium text-fg-2">{followsText}</span>}
+              {t('Applies to the surface only; content is never dimmed.')}
+            </>
+          }
+        >
           {(lid) => (
             <Slider
               labelledBy={lid}
@@ -120,11 +151,13 @@ export function AppearanceTab({ items, design, memoryKey, dashboardId, groupNote
               max={100}
               step={5}
               unit="%"
-              ticks={[100]}
+              ticks={!isMixed(inheritedShared) && inheritedOpacity < 100 ? [inheritedOpacity, 100] : [100]}
               disabled={bgMode === 'transparent'}
-              mixed={isMixed(opacity)}
-              value={isMixed(opacity) ? 100 : (opacity ?? 100)}
-              onChange={(v) => write({ opacity: v >= 100 ? undefined : v })}
+              mixed={isMixed(opacity) || (opacityInherited && isMixed(inheritedShared))}
+              value={isMixed(opacity) ? inheritedOpacity : (opacity ?? inheritedOpacity)}
+              // the inherited value itself (group's, else dashboard's) is stored as "no override", per item, so the
+              // item keeps following it; any other value is stored as the item's own
+              onChange={(v) => write((i) => ({ opacity: v === inheritedList[i] ? undefined : v }), 'opacity')}
             />
           )}
         </Row>
