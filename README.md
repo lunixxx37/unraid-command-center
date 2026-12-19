@@ -44,6 +44,11 @@ It is designed for homelab users and Unraid owners who want a wall-screen-ready 
 
 Build your own dashboards from 51 live widgets — system, GPU, storage, network, Geo-IP and security, Docker, logs and general building blocks. Start from one of seven templates or a blank sheet, arrange widgets in sections and groups with drag and drop, give Desktop, Tablet and Mobile their own layout, and restyle everything with seven theme presets or your own colours and background image. Edits are kept as an autosaved draft until you press Save, with undo, saved versions and conflict handling. Presentation mode turns any dashboard into a chrome-free wall display with optional rotation, and dashboards can be exported and imported as JSON. Widgets whose data does not exist on your server say so instead of showing made-up values. Read the [Custom Dashboard guide](docs/custom-dashboard.md).
 
+| | |
+|---|---|
+| ![Custom Dashboard editor](docs/screenshots/custom-dashboard-editor.png) | ![Custom Dashboard in presentation mode](docs/screenshots/custom-dashboard-presentation.png) |
+| **Editor** – widget library, canvas, properties (Clean Light preset) | **Presentation** – the NOC template on a wall display |
+
 ## Screenshots
 
 Captured from a real installation (Intel i5-13500, 2 VMs, 33 containers). Host name, domains, addresses and disk serial numbers are masked.
