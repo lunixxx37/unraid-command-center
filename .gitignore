@@ -16,6 +16,8 @@ coverage/
 *.db-wal
 *.mmdb
 data/
+# ...but not the dashboard data-layer source folder
+!web/src/features/dashboards/data/
 
 # Private working files (never published)
 private/
