@@ -9,8 +9,8 @@ export const LIMITS = {
   sectionsPerDashboard: 12,
   /** UTF-8 bytes of the serialised (normalised) document */
   docBytes: 192 * KiB,
-  /** length of the background image data URL */
-  imageDataUrlBytes: 128 * KiB,
+  /** length of the background image data URL (the editor re-encodes to at most 3840 px on the long edge) */
+  imageDataUrlBytes: 1024 * KiB,
   versionsKept: 10,
   nameChars: 80,
   titleChars: 120,
@@ -27,21 +27,27 @@ export const LIMITS = {
   pins: 64,
 } as const;
 
-/** Per-route request body limits (bytes). The global Fastify limit is 256 KiB. */
+/** Per-route request body limits (bytes). The global Fastify limit is 256 KiB; a route-level bodyLimit overrides it. */
 export const BODY_LIMITS = {
   doc: 256 * KiB,
-  asset: 192 * KiB,
+  /** the image data URL plus the JSON envelope */
+  asset: LIMITS.imageDataUrlBytes + 64 * KiB,
   small: 64 * KiB,
 } as const;
 
 /** Soft-deleted dashboards are purged after this time (ms). */
 export const SOFT_DELETE_TTL_MS = 7 * 86400e3;
-/** Per-user upload quota within ASSET_QUOTA_WINDOW_MS, and the cap of all stored assets (SEC-4). */
+/**
+ * Per-user upload quota within ASSET_QUOTA_WINDOW_MS, and the cap of all stored assets (SEC-4). The per-user bytes
+ * stay at 1/16 of the total, so one account cannot fill the shared store within days (assets referenced by a
+ * document are kept by purge()).
+ */
+const ASSET_TOTAL_BYTES = 256 * 1024 * KiB;
 export const ASSET_QUOTA = {
   windowMs: 24 * 3600e3,
-  uploads: 30,
-  bytes: 4 * 1024 * KiB,
-  totalBytes: 128 * 1024 * KiB,
+  uploads: 60,
+  bytes: ASSET_TOTAL_BYTES / 16,
+  totalBytes: ASSET_TOTAL_BYTES,
 } as const;
 /** Unreferenced assets younger than this are kept (upload happens before the document references it). */
 export const ASSET_GRACE_MS = 24 * 3600e3;

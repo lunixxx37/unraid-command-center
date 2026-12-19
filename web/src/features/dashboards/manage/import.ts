@@ -240,7 +240,7 @@ export async function readImportFile(file: File, opts: { existingIds: (id: strin
 
 /**
  * The embedded image goes through the same path as an editor upload (SEC-1): the declared size was checked by the
- * review (checkImageDataUrl), here it is decoded and re-encoded to at most 1920 px (this also drops metadata), and
+ * review (checkImageDataUrl), here it is decoded and re-encoded to at most 3840 px (this also drops metadata), and
  * the real width and height are taken from the result. Without a canvas (very old browsers) the checked original
  * is kept with the size from its header.
  */

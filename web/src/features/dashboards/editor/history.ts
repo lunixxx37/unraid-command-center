@@ -5,13 +5,17 @@
 // - Documents are immutable and produced with structural sharing (editor/ops.ts), so a step keeps only the
 //   changed branches; unchanged branches are the same objects in every step.
 // - Continuous input with the same coalesce key (slider drag, colour drag, typing) merges into one step as
-//   long as consecutive changes are less than COALESCE_MS apart.
+//   long as consecutive changes are less than COALESCE_MS apart. A key that ends in GESTURE_MARK belongs to one
+//   pointer gesture (a drag, one fresh key per gesture) and merges regardless of time, so pausing mid-drag does
+//   not split the drag into two steps.
 // - At least LIMITS.undoSteps (100) steps are kept; older steps are dropped.
 
 import { LIMITS, type DashboardDoc, type ItemId } from '../model/types';
 import type { HistoryStep } from './store-types';
 
 export const COALESCE_MS = 500;
+/** Suffix of a coalesce key that stands for one pointer gesture: merges without the COALESCE_MS limit. */
+export const GESTURE_MARK = '#gesture';
 export const HISTORY_LIMIT: number = LIMITS.undoSteps;
 
 export interface HistoryState {
@@ -40,12 +44,13 @@ export interface RecordOptions {
 /**
  * Record a change. `before` is the state before the change. Returns the new history (redo steps are dropped).
  * With a coalesce key equal to the previous change's key and less than COALESCE_MS since that change, no new
- * step is added: the existing step already holds the state before the whole continuous input.
+ * step is added: the existing step already holds the state before the whole continuous input. Keys ending in
+ * GESTURE_MARK merge regardless of the time since the previous change.
  */
 export function record(h: HistoryState, before: Snapshot, name: string, opts: RecordOptions = {}): HistoryState {
   const now = opts.now ?? Date.now();
   const key = opts.coalesceKey;
-  if (key && h.coalesce && h.coalesce.key === key && now - h.coalesce.at < COALESCE_MS && h.past.length > 0) {
+  if (key && h.coalesce && h.coalesce.key === key && (key.endsWith(GESTURE_MARK) || now - h.coalesce.at < COALESCE_MS) && h.past.length > 0) {
     return { past: h.past, future: h.future.length ? [] : h.future, coalesce: { key, at: now } };
   }
   const limit = Math.max(1, opts.limit ?? HISTORY_LIMIT);

@@ -15,6 +15,7 @@ import { useDashboardKeys } from '../editor/keyboard';
 import { listMirrors } from '../editor/mirror';
 import { countWidgets } from '../model/traverse';
 import { LIMITS } from '../model/types';
+import { sizeLabel } from '../model/validate';
 import { renameDashboard, onDashboardsMessage } from '../summary';
 import { isTemplateId, type TemplateId } from '../templates';
 import {
@@ -600,7 +601,7 @@ export function ManageScreen() {
         <div className="cd-m-drop" role="status">
           <Upload className="size-6 text-accent-fg" aria-hidden />
           <div className="text-md font-medium">{t('Drop a dashboard file to import')}</div>
-          <div className="text-sm text-fg-3">{t('.json, up to 384 KiB')}</div>
+          <div className="text-sm text-fg-3">{t('.json, up to {max}', { max: sizeLabel(LIMITS.fileBytes) })}</div>
         </div>
       )}
 

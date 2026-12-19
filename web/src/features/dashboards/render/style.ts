@@ -6,7 +6,7 @@
 import type { CSSProperties } from 'react';
 import { normalizeColor } from '../model/color';
 import { deriveTheme, PADDING_PX } from '../model/theme';
-import type { Appearance, ColorRole, Design, FontId } from '../model/types';
+import type { Appearance, Background, ColorRole, Design, FontId } from '../model/types';
 
 export type CssVars = Record<string, string>;
 
@@ -59,17 +59,113 @@ export function rootVars(design: Design): CssVars {
   return vars;
 }
 
-const POSITION: Record<string, string> = {
-  'top-left': 'left top',
-  top: 'center top',
-  'top-right': 'right top',
-  left: 'left center',
-  center: 'center center',
-  right: 'right center',
-  'bottom-left': 'left bottom',
-  bottom: 'center bottom',
-  'bottom-right': 'right bottom',
+export type ImageBg = Extract<Background, { kind: 'image' }>;
+
+/** Focal point (% of the image, 0 = left / top) of each 3×3 anchor. */
+export const ANCHOR_FOCUS: Record<ImageBg['position'], { x: number; y: number }> = {
+  'top-left': { x: 0, y: 0 },
+  top: { x: 50, y: 0 },
+  'top-right': { x: 100, y: 0 },
+  left: { x: 0, y: 50 },
+  center: { x: 50, y: 50 },
+  right: { x: 100, y: 50 },
+  'bottom-left': { x: 0, y: 100 },
+  bottom: { x: 50, y: 100 },
+  'bottom-right': { x: 100, y: 100 },
 };
+
+const ANCHOR_AT: Record<string, ImageBg['position']> = Object.fromEntries(
+  Object.entries(ANCHOR_FOCUS).map(([k, v]) => [`${v.x} ${v.y}`, k as ImageBg['position']]),
+);
+
+/**
+ * Focal point of an image background in % of the image (§8.7): the free point when both axes are finite (clamped
+ * to 0–100), otherwise the 3×3 anchor's (unknown anchor → center).
+ */
+export function imageFocus(bg: ImageBg): { x: number; y: number } {
+  const fx: unknown = bg.focusX;
+  const fy: unknown = bg.focusY;
+  if (typeof fx === 'number' && typeof fy === 'number' && Number.isFinite(fx) && Number.isFinite(fy)) {
+    return { x: Math.min(100, Math.max(0, fx)), y: Math.min(100, Math.max(0, fy)) };
+  }
+  const a = Object.prototype.hasOwnProperty.call(ANCHOR_FOCUS, bg.position) ? ANCHOR_FOCUS[bg.position] : ANCHOR_FOCUS.center;
+  return { x: a.x, y: a.y };
+}
+
+/** One axis snapped by thirds: below ⅓ → 0, above ⅔ → 100, else 50 (non-finite → 50). */
+function snapThird(v: number): number {
+  if (!Number.isFinite(v)) return 50;
+  if (v < 100 / 3) return 0;
+  if (v > 200 / 3) return 100;
+  return 50;
+}
+
+/** The 3×3 anchor nearest to a free focal point (written next to focusX/Y so older readers degrade gracefully). */
+export function nearestAnchor(x: number, y: number): ImageBg['position'] {
+  return ANCHOR_AT[`${snapThird(x)} ${snapThird(y)}`];
+}
+
+/** Zoom in integer % as rendered: default 100; cover 100–400 (never reveals gaps), contain and tile 25–400. */
+export function effectiveZoom(bg: ImageBg): number {
+  const z: unknown = bg.zoom;
+  const v = typeof z === 'number' && Number.isFinite(z) ? Math.round(z) : 100;
+  return Math.min(400, Math.max(imageFit(bg) === 'cover' ? 100 : 25, v));
+}
+
+function imageFit(bg: ImageBg): ImageBg['fit'] {
+  return bg.fit === 'contain' || bg.fit === 'tile' ? bg.fit : 'cover';
+}
+
+/**
+ * Custom property with the display factor of the image box relative to the dashboard at 100 % (1 in view and
+ * presentation; the editor zoom on the editor / Preview root, whose box is not transformed while the sheet is; the
+ * preview-to-sheet ratio in the placement preview). The tile size and the fixed layer's height follow it, so they
+ * keep their proportion to the content.
+ */
+export const BG_SCALE_VAR = '--cd-bg-z';
+
+export interface ImageLayerStyle {
+  /** clipping box: covers its containing block (the dashboard root, or the sticky fixed layer) */
+  box: CSSProperties;
+  /** the image, inset 0 inside the box: background-image / size / repeat / position plus the zoom transform */
+  image: CSSProperties;
+  /** colour layer above the image with the dim (§8.7), or null at dim 0 */
+  scrim: CSSProperties | null;
+}
+
+/**
+ * Layers of an image background (§8.7). The focal point is the background position ("x% y%" puts the image's
+ * point x/y onto the box's point x/y) and the transform origin, so zooming keeps it in place. Cover / contain zoom
+ * scales the image element; tile scales the tile size (natural width × zoom × BG_SCALE_VAR) without a transform.
+ * Null when the asset is not a sha256 hash (nothing user-provided reaches a url()).
+ */
+export function imageLayerStyle(bg: ImageBg, scrimColor = 'var(--cc-bg-1)'): ImageLayerStyle | null {
+  const url = assetUrl(bg.asset);
+  if (!url) return null;
+  const fit = imageFit(bg);
+  const { x, y } = imageFocus(bg);
+  const pos = `${pct(x)}% ${pct(y)}%`;
+  const zoom = effectiveZoom(bg);
+  const image: CSSProperties = { position: 'absolute', inset: 0, backgroundImage: `url("${url}")`, backgroundPosition: pos };
+  if (fit === 'tile') {
+    const w = Number(bg.width);
+    image.backgroundSize = w > 0 && Number.isFinite(w) ? `calc(${Math.round(((w * zoom) / 100) * 100) / 100}px * var(${BG_SCALE_VAR}, 1)) auto` : 'auto';
+    image.backgroundRepeat = 'repeat';
+  } else {
+    image.backgroundSize = fit;
+    image.backgroundRepeat = 'no-repeat';
+    if (zoom !== 100) {
+      image.transform = `scale(${zoom / 100})`;
+      image.transformOrigin = pos;
+    }
+  }
+  const dim = clamp(Number(bg.dim), 0, 90, 55);
+  const scrim: CSSProperties | null =
+    dim > 0 ? { position: 'absolute', inset: 0, backgroundColor: `color-mix(in srgb, ${scrimColor} ${dim}%, transparent)` } : null;
+  return { box: { position: 'absolute', inset: 0, overflow: 'hidden' }, image, scrim };
+}
+
+const pct = (v: number) => Math.round(v * 100) / 100;
 
 const ASSET_RE = /^[0-9a-f]{64}$/;
 
@@ -102,16 +198,25 @@ export interface BackgroundStyle {
   root: CSSProperties;
   /** "Fixed while scrolling": a separate sticky layer at viewport size behind the content (§8.7), or null */
   fixed: CSSProperties | null;
+  /**
+   * Image background: separate elements behind the content, inside the root (scrolls) or inside the fixed layer.
+   * Null for solid and gradient backgrounds (they stay CSS backgrounds of the root / fixed layer).
+   */
+  image: ImageLayerStyle | null;
+  /** raster dots above the image and its scrim (inset 0 layer in the image box); null without image or dots */
+  dots: CSSProperties | null;
 }
 
 /**
- * Background of the dashboard root: solid colour, gradient or image with fit / position / dim scrim, plus the
- * raster dots (§8.2 "painted only when Raster dots is on"). `background-attachment: fixed` is never used.
+ * Background of the dashboard root: solid colour, gradient or image with fit / focal point / zoom / dim scrim,
+ * plus the raster dots (§8.2 "painted only when Raster dots is on"). Stacking, top to bottom: dots, scrim, image,
+ * background colour. `background-attachment: fixed` is never used.
  */
 export function backgroundStyle(design: Design): BackgroundStyle {
   const bg = design.background;
   const content: Layer[] = [];
   let fixed = false;
+  let image: ImageLayerStyle | null = null;
   if (bg?.kind === 'gradient') {
     const from = cssColor(bg.from) ?? 'var(--cc-bg-1)';
     const to = cssColor(bg.to) ?? 'var(--cc-bg-1)';
@@ -119,30 +224,21 @@ export function backgroundStyle(design: Design): BackgroundStyle {
     content.push({ image: `linear-gradient(${angle}deg, ${from}, ${to})`, size: 'auto', repeat: 'no-repeat', position: '0 0' });
     fixed = !!bg.fixed;
   } else if (bg?.kind === 'image') {
-    const url = assetUrl(bg.asset);
-    if (url) {
-      const dim = clamp(Number(bg.dim), 0, 90, 55);
-      if (dim > 0) {
-        const scrim = `color-mix(in srgb, var(--cc-bg-1) ${dim}%, transparent)`;
-        content.push({ image: `linear-gradient(${scrim}, ${scrim})`, size: 'auto', repeat: 'no-repeat', position: '0 0' });
-      }
-      const fit = bg.fit === 'contain' || bg.fit === 'tile' ? bg.fit : 'cover';
-      content.push({
-        image: `url("${url}")`,
-        size: fit === 'tile' ? 'auto' : fit,
-        repeat: fit === 'tile' ? 'repeat' : 'no-repeat',
-        position: POSITION[bg.position] ?? POSITION.center,
-      });
-      fixed = !!bg.fixed;
-    }
+    image = imageLayerStyle(bg);
+    if (image) fixed = !!bg.fixed;
+  }
+  const root: CSSProperties = { backgroundColor: 'var(--cc-bg-1)' };
+  if (image) {
+    // the dots must lie above the image element and its scrim: their own layer inside the image box
+    const dots: CSSProperties | null = design.rasterDots ? { position: 'absolute', inset: 0, ...layersStyle([DOTS]) } : null;
+    return { root, fixed: fixed ? { backgroundColor: 'var(--cc-bg-1)' } : null, image, dots };
   }
   const dots = design.rasterDots ? [DOTS] : [];
-  const root: CSSProperties = { backgroundColor: 'var(--cc-bg-1)' };
   if (fixed) {
     // dots go onto the fixed layer too, otherwise the layer would paint over them
-    return { root, fixed: { backgroundColor: 'var(--cc-bg-1)', ...layersStyle([...dots, ...content]) } };
+    return { root, fixed: { backgroundColor: 'var(--cc-bg-1)', ...layersStyle([...dots, ...content]) }, image: null, dots: null };
   }
-  return { root: { ...root, ...layersStyle([...dots, ...content]) }, fixed: null };
+  return { root: { ...root, ...layersStyle([...dots, ...content]) }, fixed: null, image: null, dots: null };
 }
 
 // ---------------------------------------------------------------------------------------------------------------

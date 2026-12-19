@@ -145,7 +145,7 @@ The right panel always describes the current selection and never opens a dialog.
 
 | Selection | Panel |
 |---|---|
-| Nothing (Build mode) | **Dashboard**: name, default switch, auto-arrange, columns for the current device, spacing, default time range, counts (widgets of 60, sections, groups, hidden on this device, unavailable sources) and "Open Design mode" |
+| Nothing (Build mode) | **Dashboard**: name, default switch, auto-arrange, columns for the current device, spacing, default time range, counts (widgets of 60, sections, groups, hidden on this device, unavailable sources), "Open Design mode" and "Background image" (opens Design mode on the Background tab) |
 | Nothing (Design mode) | The design tabs, see [Themes and Design mode](#themes-and-design-mode) |
 | One widget | Header with type, location and "Reset widget to defaults" · frame strip with X, Y, W, H for the current device and device visibility · tabs **General**, **Appearance**, **Data**, **Visualization** (tabs without content are left out) · source footer with the data source and its state |
 | Several widgets | Shared frame values, an **Arrange** section (align, same width / height, distribute) and only the settings all widgets have; differing values read "Mixed" |
@@ -285,16 +285,50 @@ Status colours (ok, warning, critical, info) and the hatching that marks unavail
 |---|---|
 | Solid | The Background role colour |
 | Gradient | Two colours, an angle (dial, stepper or the ↓ ↘ → presets) and "Fixed while scrolling" |
-| Image | Drop a file or "Choose image"; fit (Cover, Contain, Tile), position (3 × 3 anchor), dim 0–90 % (a scrim in the background colour, default 55 %), blur 0–24 px, "Fixed while scrolling", Remove image |
+| Image | Drop a file or "Choose image" ("Replace image" once one is set); fit (Cover, Contain, Tile); placement (focal point, zoom, 3 × 3 presets, "Position on canvas", "Reset position"); dim 0–90 % (a scrim in the background colour, default 55 %); blur 0–24 px; "Fixed while scrolling"; Remove image |
 
-Background images are processed in the browser before they are stored:
+The **Background image** button in the Dashboard panel (nothing selected, Build mode) switches to Design mode with the Background tab open.
 
-- Accepted input: PNG, JPEG and WebP. SVG is not accepted, and there is no field for an external image address.
-- The image is scaled down to at most 1920 px on the long edge (1600 or 1280 px if needed to meet the limit), the blur is baked in, and it is re-encoded as JPEG (quality stepped down from 0.82), or as PNG when it has transparency.
-- **Limit: 128 KiB** after processing (measured as the length of the data URL, roughly 96 KiB of image data). The panel shows "84 KiB of 128 KiB", or a message when the image is still too large.
+#### Choosing an image
+
+Drop a file on the drop zone or click **Choose image**. Background images are processed in the browser before they are stored:
+
+- Accepted input: PNG, JPEG and WebP files up to 40 MiB. The type is checked by the file signature, not the name. SVG is not accepted, and there is no field for an external image address.
+- The image is scaled down to at most **3840 px** on the long edge; smaller images keep their size and are never enlarged. The blur is baked in.
+- Opaque images are re-encoded as **WebP** when the browser can produce it, otherwise as JPEG, with the quality stepped down from 0.86 until the image fits. Images with transparency are encoded as PNG; if the PNG is too large, WebP with transparency is tried. Only when the lowest quality still does not fit is the long edge reduced (3200, 2560, 1920, 1600, then 1280 px).
+- **Limit: 1 MiB** after processing (measured as the length of the data URL, roughly 768 KiB of image data). The panel shows "812 KiB of 1 MiB", or a message when the image is still too large.
 - The image is uploaded once and stored on the server under the SHA-256 hash of its bytes; the dashboard stores only that reference. It is served from the Command Center itself.
-- Blur can be changed only while the original is still in memory (in the editing session in which the image was chosen); afterwards choose the image again.
-- A legibility warning appears when text on the dimmed image would fall below 4.5 : 1.
+- **Replace image** keeps the fit, placement, dim and "Fixed while scrolling" of the previous image.
+
+#### Placement
+
+The **Placement** section shows a preview of the image in the shape the image really has on the dashboard (the whole sheet, or one screen when **Fixed while scrolling** is on; tiles at the same density), drawn the same way as the dashboard, with the dim applied and a sample "Aa" in the Text colour.
+
+| Control | What it does |
+|---|---|
+| Fit | **Cover** fills the whole dashboard and crops the image · **Contain** shows the whole image, the background colour fills the rest · **Tile** repeats the image at its own pixel size |
+| Focal point | The point of the image that stays in view, as X and Y in % of the image (0 = left / top, 100 = right / bottom). Drag the image in the preview (the crosshair marks the focal point), use the arrow keys on the focused preview (1 %, with `Shift` 10 %), or type the values in the X and Y fields |
+| Zoom | 100–400 % for Cover; 25–400 % for Contain and Tile. Cover never goes below 100 %, so no gaps appear. Zooming keeps the focal point in place. For Tile it scales the tile size |
+| Presets | The 3 × 3 grid sets the focal point to a corner, an edge centre or the centre. A preset is highlighted only while the focal point sits exactly on it |
+| Position on canvas | Positions the image directly on the canvas, see below. While it is on, the button reads **Done positioning** |
+| Reset position | Back to the centre at 100 % zoom |
+
+Every drag, preset, zoom change and reset is one undo step ("Move background image", "Zoom background image", "Change background position", "Reset background position").
+
+**Positioning on the canvas.** **Position on canvas** puts an overlay over the dashboard sheet, so the image can be placed at its real size and crop:
+
+- Drag anywhere on the sheet to move the image; it follows the pointer.
+- `Ctrl` + mouse wheel zooms the image by 10 % per notch (a touchpad pinch works the same way). The plain wheel still scrolls the canvas.
+- Arrow keys move the focal point by 1 %, with `Shift` by 10 %.
+- A bar on the overlay shows the focal point and zoom ("X 34 % · Y 60 % · 150 %"). Finish with **Done**, `Enter` or `Esc`. `Esc` closes the overlay first and never leaves Design mode.
+
+While the overlay is on, widgets cannot be selected or moved. It is available only in Design mode with an image background, and it switches off by itself in Preview, in a version preview, when you leave Design mode or when the image is removed.
+
+#### Dim, blur and fixed
+
+- **Dim** lays a scrim in the Background colour over the image so text stays legible. A legibility warning appears when text on the dimmed image would fall below 4.5 : 1.
+- **Blur** is baked into the stored image, so no filter runs on a wall display. It can be changed only while the original is still in memory (in the editing session in which the image was chosen); afterwards the panel reads "Blur 12 px · choose the image again to change".
+- **Fixed while scrolling** keeps the image in place while the dashboard scrolls.
 
 ## Saving, drafts and versions
 
@@ -387,7 +421,7 @@ Sign in once in that browser profile with "Keep me signed in". If the session ex
 - format marker `ucc-dashboard` and format version `1`, the app name and version, the export time;
 - the dashboard name and the id of the exported dashboard (used to remap links to the dashboard itself on import);
 - the document: sections, widgets and groups with their settings, all device layouts, the design, the default time range and the presentation settings;
-- the background image, if any, embedded as a data URL so the file is self-contained.
+- the background image, if any, embedded as a data URL so the file is self-contained, together with its fit, focal point and zoom.
 
 It contains **no** measured values, history, credentials or user information. An unsaved draft is not included (the toast says so).
 
@@ -399,11 +433,13 @@ The review shows the file (name, size, format version), the dashboard (name, wid
 
 | Severity | Effect | Examples |
 |---|---|---|
-| **Error** | Blocks the import ("Cannot import") | Not a JSON file · not a dashboard export · created by a newer format version · file larger than 384 KiB · dashboard larger than 192 KiB after reading · more than 60 widgets |
+| **Error** | Blocks the import ("Cannot import") | Not a JSON file · not a dashboard export · created by a newer format version · file larger than 1.5 MiB · dashboard larger than 192 KiB after reading · more than 60 widgets |
 | **Warning** | Import possible; something will differ on this server | Unknown widget type (kept as a placeholder) · an interface, container, disk, sensor, service, ping target or GPU does not exist here · a widget has no data source here · a widget cannot show the dashboard's range · a link target dashboard does not exist |
-| **Adjusted** | A value was corrected automatically | A size below the minimum was raised · an invalid colour was replaced by the theme colour · an oversized or unsupported background image was removed · text was shortened · a link with an unsupported address is shown as text · a group inside a group was dissolved |
+| **Adjusted** | A value was corrected automatically | A size below the minimum was raised · an invalid colour was replaced by the theme colour · an oversized or unsupported background image was removed · a background focal point or zoom out of range was corrected, or an incomplete focal point was removed (the 3 × 3 position applies) · text was shortened · a link with an unsupported address is shown as text · a group inside a group was dissolved |
 
 **Import as new dashboard** creates a new dashboard; an import never replaces an existing one, and a name that already exists gets a number.
+
+Older export files, whose background image has no focal point or zoom, import as before: the image is placed by its 3 × 3 position at 100 %, so such dashboards look exactly as they did.
 
 **What is never executed or loaded.** An imported file is treated as data only:
 
@@ -559,9 +595,10 @@ These widgets need no data source, except Status Indicator and Information Card.
 | Widgets per dashboard (group members count) | 60; a notice appears from 40 ("Many live widgets can slow down older devices") |
 | Sections per dashboard | 12 |
 | Dashboard document (draft or saved version, without image) | 192 KiB |
-| Background image after processing (data-URL length) | 128 KiB |
+| Background image file to choose | 40 MiB (PNG, JPEG or WebP) |
+| Background image after processing | 3840 px on the long edge; 1 MiB data-URL length (about 768 KiB of image data) |
 | Background image dimensions (stored images) | 8192 px per side, 16 megapixels |
-| Export / import file | 384 KiB |
+| Export / import file | 1.5 MiB |
 | Saved versions kept per dashboard | 10 |
 | Undo steps per editing session | 100 |
 | Dashboard name | 80 characters (60 in the editor toolbar field) |
@@ -569,7 +606,7 @@ These widgets need no data source, except Status Indicator and Information Card.
 | Text widget / Markdown widget | 500 / 4,000 characters |
 | Own presets per user | 20 |
 | Dashboards in the rotation | 50 |
-| Image uploads per user | 30 new images or 4 MiB per 24 h; 128 MiB for all stored dashboard images |
+| Image uploads per user | 60 new images or 16 MiB per 24 h; 256 MiB for all stored dashboard images |
 | Recently deleted | restorable for 7 days, then purged |
 | Unreferenced images | removed after 24 hours |
 

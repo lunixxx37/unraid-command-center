@@ -425,6 +425,17 @@ function background(ctx: Ctx, v: unknown, path: string): Background {
       dim: num(ctx, b.dim, p('dim'), 0, 90),
       blur: num(ctx, b.blur, p('blur'), 0, 24),
     };
+    // free focal point (% of the image, 2 decimals): both axes or neither. A lone axis (or one sent as null,
+    // which is what JSON makes of NaN / Infinity) is dropped like a harmless leftover; 'position' still applies.
+    const fx = optNum(ctx, b.focusX, p('focusX'), 0, 100);
+    const fy = optNum(ctx, b.focusY, p('focusY'), 0, 100);
+    if (fx !== undefined && fy !== undefined) {
+      out.focusX = Math.round(fx * 100) / 100;
+      out.focusY = Math.round(fy * 100) / 100;
+    }
+    // zoom in integer %; the renderer raises it to 100 for 'cover' (stored as sent so switching the fit keeps it)
+    const zoom = optNum(ctx, b.zoom, p('zoom'), 25, 400, 1);
+    if (zoom !== undefined) out.zoom = zoom;
     const fixed = optBool(ctx, b.fixed, p('fixed'));
     if (fixed !== undefined) out.fixed = fixed;
     return out;

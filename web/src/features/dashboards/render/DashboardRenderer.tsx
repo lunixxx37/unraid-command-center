@@ -14,6 +14,7 @@ import { FrameDefaultsContext, RenderContext, registryLookup, type FrameDefaults
 import { chooseDevice } from './device';
 import { designPx, useRemMetrics } from './metrics';
 import { SectionView } from './SectionView';
+import { BG_SCALE_VAR } from './style';
 import { ThemeRoot, useDesignRevision } from './ThemeRoot';
 import { MODE_FLAGS, type DashboardRendererProps } from './types';
 
@@ -134,10 +135,12 @@ export function DashboardRenderer(props: DashboardRendererProps) {
     [doc.sections, device, editing, props.showHidden, layout],
   );
 
-  // the root: fills its area in view / presentation; in the editor it has the visual size of the (transformed) sheet
+  // the root: fills its area in view / presentation; in the editor it has the visual size of the (transformed) sheet.
+  // The root itself is not transformed, so the image background gets the display factor (tile size, fixed layer).
   const rootStyle = useMemo<CSSProperties | undefined>(() => {
     if (props.width === undefined || !sheetW) return undefined;
-    return scaled && sheetH !== null ? { width: sheetW * z, height: sheetH * z } : { width: sheetW * z };
+    const bgScale = scaled ? { [BG_SCALE_VAR]: String(z) } : null;
+    return scaled && sheetH !== null ? { width: sheetW * z, height: sheetH * z, ...bgScale } : { width: sheetW * z, ...bgScale };
   }, [props.width, sheetW, z, scaled, sheetH]);
   const sheetStyle = useMemo<CSSProperties>(
     () => ({

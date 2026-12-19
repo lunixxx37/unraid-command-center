@@ -3,7 +3,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { DASHBOARD_FORMAT, type DashboardDoc } from '../../model/types';
+import { DASHBOARD_FORMAT, LIMITS, type DashboardDoc } from '../../model/types';
 import { buildExport } from '../../model/validate';
 import { allWidgets } from '../../model/traverse';
 import { buildFromTemplate, TEMPLATES } from '../../templates';
@@ -49,7 +49,7 @@ describe('import', () => {
   });
 
   it('blocks a file above the file limit without reading it', async () => {
-    const big = 'x'.repeat(385 * 1024);
+    const big = 'x'.repeat(LIMITS.fileBytes + 1024);
     const c = await readImportFile(fileOf(big), { existingIds: () => false, sources: undefined });
     expect(c.doc).toBeNull();
     expect(c.issues[0].message).toMatch(/limit is/);

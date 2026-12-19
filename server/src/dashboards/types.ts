@@ -84,6 +84,11 @@ export type Background =
       height: number;
       fit: 'cover' | 'contain' | 'tile';
       position: 'top-left' | 'top' | 'top-right' | 'left' | 'center' | 'right' | 'bottom-left' | 'bottom' | 'bottom-right';
+      /** free focal point in % of the image (0..100, both or neither); overrides `position` when present */
+      focusX?: number;
+      focusY?: number;
+      /** integer %, 25..400 (default 100) */
+      zoom?: number;
       dim: number;
       blur: number;
       fixed?: boolean;

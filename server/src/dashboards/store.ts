@@ -379,7 +379,8 @@ export function setPrefs(userId: number, prefs: DashboardPrefs) {
 /**
  * Hourly maintenance: purges soft-deleted dashboards (with their versions) after SOFT_DELETE_TTL_MS and assets
  * that no dashboard, draft or version references any more (older than ASSET_GRACE_MS, because an upload
- * precedes the draft that references it). A hash that appears anywhere in a stored document keeps the asset.
+ * precedes the draft that references it). Only the background image of a document (design.background.asset)
+ * counts as a reference, so hashes pasted elsewhere (e.g. into text widget content) cannot keep assets alive.
  */
 export function purge(now = Date.now()): { dashboards: number; assets: number } {
   const old = stmt('SELECT id FROM dashboards WHERE deleted_at IS NOT NULL AND deleted_at < ?').all(now - SOFT_DELETE_TTL_MS) as { id: string }[];
@@ -393,11 +394,14 @@ export function purge(now = Date.now()): { dashboards: number; assets: number } 
     });
   let assets = 0;
   const candidates = stmt('SELECT hash FROM dashboard_assets WHERE created < ?').all(now - ASSET_GRACE_MS) as { hash: string }[];
+  if (!candidates.length) return { dashboards: old.length, assets };
+  const bgAsset = (col: string) => `CASE WHEN json_valid(${col}) THEN json_extract(${col}, '$.design.background.asset') END`;
+  const refs = stmt(
+    `SELECT ${bgAsset('saved')} AS a FROM dashboards UNION SELECT ${bgAsset('draft')} FROM dashboards UNION SELECT ${bgAsset('doc')} FROM dashboard_versions`,
+  ).all() as { a: unknown }[];
+  const referenced = new Set(refs.map((r) => r.a).filter((a): a is string => typeof a === 'string'));
   for (const { hash } of candidates) {
-    const used =
-      stmt('SELECT 1 AS x FROM dashboards WHERE instr(saved, ?) > 0 OR instr(draft, ?) > 0 LIMIT 1').get(hash, hash) ??
-      stmt('SELECT 1 AS x FROM dashboard_versions WHERE instr(doc, ?) > 0 LIMIT 1').get(hash);
-    if (!used) {
+    if (!referenced.has(hash)) {
       stmt('DELETE FROM dashboard_assets WHERE hash=?').run(hash);
       assets++;
     }

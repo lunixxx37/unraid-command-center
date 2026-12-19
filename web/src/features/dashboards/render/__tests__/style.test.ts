@@ -2,7 +2,20 @@ import { describe, expect, it } from 'vitest';
 import { hex } from '../../__tests__/fixtures';
 import { defaultDesign } from '../../model/defaults';
 import type { Design } from '../../model/types';
-import { appearanceStyle, assetUrl, backgroundStyle, cssColor, mergeAppearance, rootVars } from '../style';
+import {
+  ANCHOR_FOCUS,
+  appearanceStyle,
+  assetUrl,
+  backgroundStyle,
+  cssColor,
+  effectiveZoom,
+  imageFocus,
+  imageLayerStyle,
+  mergeAppearance,
+  nearestAnchor,
+  rootVars,
+  type ImageBg,
+} from '../style';
 
 const HASH = 'a'.repeat(64);
 
@@ -48,12 +61,54 @@ describe('rootVars / backgroundStyle', () => {
     expect(String(f.fixed?.backgroundImage)).toContain('--cc-raster-dot');
   });
 
-  it('draws an image from the asset route with scrim, fit and position', () => {
+  it('draws an image from the asset route as a separate layer with scrim, fit and position', () => {
     const s = backgroundStyle({ ...base, rasterDots: false, background: { kind: 'image', asset: HASH, width: 10, height: 10, fit: 'tile', position: 'top-left', dim: 40, blur: 0 } });
-    expect(String(s.root.backgroundImage)).toContain(`url("/api/dashboards/assets/${HASH}")`);
-    expect(String(s.root.backgroundImage)).toContain('color-mix(in srgb, var(--cc-bg-1) 40%, transparent)');
-    expect(String(s.root.backgroundRepeat)).toContain('repeat');
-    expect(String(s.root.backgroundPosition)).toContain('left top');
+    // no longer a CSS background of the root: only the colour stays there
+    expect(s.root).toEqual({ backgroundColor: 'var(--cc-bg-1)' });
+    expect(s.fixed).toBeNull();
+    expect(s.dots).toBeNull();
+    expect(s.image?.image.backgroundImage).toBe(`url("/api/dashboards/assets/${HASH}")`);
+    expect(s.image?.scrim?.backgroundColor).toBe('color-mix(in srgb, var(--cc-bg-1) 40%, transparent)');
+    expect(s.image?.image.backgroundRepeat).toBe('repeat');
+    expect(s.image?.image.backgroundPosition).toBe('0% 0%');
+  });
+
+  it('keeps the raster dots above the image and its scrim', () => {
+    const img: ImageBg = { kind: 'image', asset: HASH, width: 10, height: 10, fit: 'cover', position: 'center', dim: 30, blur: 0 };
+    const s = backgroundStyle({ ...base, rasterDots: true, background: img });
+    expect(s.root.backgroundImage).toBeUndefined();
+    expect(String(s.dots?.backgroundImage)).toContain('--cc-raster-dot');
+    expect(s.dots).toMatchObject({ position: 'absolute', inset: 0, backgroundSize: '24px 24px', backgroundRepeat: 'repeat' });
+    expect(s.image?.scrim).not.toBeNull();
+    // fixed: the sticky layer only carries the colour; the image box (with the dots) goes inside it
+    const f = backgroundStyle({ ...base, rasterDots: true, background: { ...img, fixed: true } });
+    expect(f.fixed).toEqual({ backgroundColor: 'var(--cc-bg-1)' });
+    expect(f.root).toEqual({ backgroundColor: 'var(--cc-bg-1)' });
+    expect(f.image).not.toBeNull();
+    expect(String(f.dots?.backgroundImage)).toContain('--cc-raster-dot');
+  });
+
+  it('renders solid backgrounds without image layers', () => {
+    const s = backgroundStyle({ ...base, rasterDots: false, background: { kind: 'solid' } });
+    expect(s).toEqual({ root: { backgroundColor: 'var(--cc-bg-1)' }, fixed: null, image: null, dots: null });
+  });
+
+  it('renders an old document without focus / zoom exactly as the centre anchor did', () => {
+    const old: ImageBg = { kind: 'image', asset: HASH, width: 1920, height: 1080, fit: 'cover', position: 'center', dim: 55, blur: 0 };
+    const l = imageLayerStyle(old)!;
+    expect(l.box).toEqual({ position: 'absolute', inset: 0, overflow: 'hidden' });
+    expect(l.image).toEqual({
+      position: 'absolute',
+      inset: 0,
+      backgroundImage: `url("/api/dashboards/assets/${HASH}")`,
+      backgroundPosition: '50% 50%',
+      backgroundSize: 'cover',
+      backgroundRepeat: 'no-repeat',
+    });
+    expect(l.image.transform).toBeUndefined();
+    expect(l.scrim).toEqual({ position: 'absolute', inset: 0, backgroundColor: 'color-mix(in srgb, var(--cc-bg-1) 55%, transparent)' });
+    // dim 0 → no scrim
+    expect(imageLayerStyle({ ...old, dim: 0 })!.scrim).toBeNull();
   });
 
   it('never builds a url from anything but a sha256 hash', () => {
@@ -61,6 +116,79 @@ describe('rootVars / backgroundStyle', () => {
     expect(assetUrl('x") ; background: url("http://evil')).toBeNull();
     const s = backgroundStyle({ ...base, rasterDots: false, background: { kind: 'image', asset: 'http://evil/x.png', width: 1, height: 1, fit: 'cover', position: 'center', dim: 0, blur: 0 } });
     expect(s.root.backgroundImage).toBeUndefined();
+    expect(s.image).toBeNull();
+    expect(imageLayerStyle({ kind: 'image', asset: 'x") ; color: red', width: 1, height: 1, fit: 'cover', position: 'center', dim: 0, blur: 0 })).toBeNull();
+  });
+});
+
+describe('image background helpers', () => {
+  const img = (o: Partial<ImageBg> = {}): ImageBg => ({ kind: 'image', asset: HASH, width: 400, height: 300, fit: 'cover', position: 'center', dim: 0, blur: 0, ...o });
+
+  it('maps the anchors to focal points', () => {
+    expect(ANCHOR_FOCUS['top-left']).toEqual({ x: 0, y: 0 });
+    expect(ANCHOR_FOCUS.center).toEqual({ x: 50, y: 50 });
+    expect(ANCHOR_FOCUS.bottom).toEqual({ x: 50, y: 100 });
+    expect(ANCHOR_FOCUS['bottom-right']).toEqual({ x: 100, y: 100 });
+    for (const [k, v] of Object.entries(ANCHOR_FOCUS)) expect(nearestAnchor(v.x, v.y)).toBe(k);
+  });
+
+  it('imageFocus: the free point when both axes are finite, else the anchor', () => {
+    expect(imageFocus(img({ position: 'top-right' }))).toEqual({ x: 100, y: 0 });
+    expect(imageFocus(img({ position: 'top-right', focusX: 12.5, focusY: 80 }))).toEqual({ x: 12.5, y: 80 });
+    expect(imageFocus(img({ position: 'left', focusX: 20 }))).toEqual({ x: 0, y: 50 });
+    expect(imageFocus(img({ focusX: Number.NaN, focusY: 10 }))).toEqual({ x: 50, y: 50 });
+    expect(imageFocus(img({ focusX: -5, focusY: 140 }))).toEqual({ x: 0, y: 100 });
+    expect(imageFocus(img({ position: 'nowhere' as ImageBg['position'] }))).toEqual({ x: 50, y: 50 });
+  });
+
+  it('nearestAnchor snaps each axis by thirds', () => {
+    expect(nearestAnchor(10, 10)).toBe('top-left');
+    expect(nearestAnchor(33, 34)).toBe('left');
+    expect(nearestAnchor(50, 66)).toBe('center');
+    expect(nearestAnchor(67, 50)).toBe('right');
+    expect(nearestAnchor(90, 95)).toBe('bottom-right');
+    expect(nearestAnchor(40, 80)).toBe('bottom');
+    expect(nearestAnchor(Number.NaN, 0)).toBe('top');
+  });
+
+  it('effectiveZoom: default 100, cover never below 100, contain / tile 25–400', () => {
+    expect(effectiveZoom(img())).toBe(100);
+    expect(effectiveZoom(img({ zoom: 50 }))).toBe(100);
+    expect(effectiveZoom(img({ zoom: 150.4 }))).toBe(150);
+    expect(effectiveZoom(img({ zoom: 900 }))).toBe(400);
+    expect(effectiveZoom(img({ fit: 'contain', zoom: 50 }))).toBe(50);
+    expect(effectiveZoom(img({ fit: 'contain', zoom: 10 }))).toBe(25);
+    expect(effectiveZoom(img({ fit: 'tile', zoom: 30 }))).toBe(30);
+    expect(effectiveZoom(img({ zoom: Number.POSITIVE_INFINITY }))).toBe(100);
+  });
+
+  it('cover / contain: zoom is a scale around the focal point (origin = background position)', () => {
+    const l = imageLayerStyle(img({ focusX: 25, focusY: 75.5, zoom: 200 }))!;
+    expect(l.image.backgroundPosition).toBe('25% 75.5%');
+    expect(l.image.transform).toBe('scale(2)');
+    expect(l.image.transformOrigin).toBe(l.image.backgroundPosition);
+    expect(l.image.backgroundSize).toBe('cover');
+    // cover clamps a small zoom to 100 → no transform
+    expect(imageLayerStyle(img({ zoom: 50 }))!.image.transform).toBeUndefined();
+    const c = imageLayerStyle(img({ fit: 'contain', zoom: 50, position: 'bottom-left' }))!;
+    expect(c.image).toMatchObject({ backgroundSize: 'contain', backgroundRepeat: 'no-repeat', backgroundPosition: '0% 100%', transform: 'scale(0.5)', transformOrigin: '0% 100%' });
+  });
+
+  it('tile: zoom scales the tile size from the natural width, without a transform', () => {
+    const t = imageLayerStyle(img({ fit: 'tile', zoom: 150, focusX: 10, focusY: 20 }))!;
+    // times the box's display factor (editor zoom), so tiles keep their size relative to the content
+    expect(t.image.backgroundSize).toBe('calc(600px * var(--cd-bg-z, 1)) auto');
+    expect(t.image.backgroundRepeat).toBe('repeat');
+    expect(t.image.backgroundPosition).toBe('10% 20%');
+    expect(t.image.transform).toBeUndefined();
+    expect(imageLayerStyle(img({ fit: 'tile' }))!.image.backgroundSize).toBe('calc(400px * var(--cd-bg-z, 1)) auto');
+    expect(imageLayerStyle(img({ fit: 'tile', zoom: 25 }))!.image.backgroundSize).toBe('calc(100px * var(--cd-bg-z, 1)) auto');
+    // without a usable natural width the tile keeps its intrinsic size
+    expect(imageLayerStyle(img({ fit: 'tile', width: 0 }))!.image.backgroundSize).toBe('auto');
+  });
+
+  it('uses the given scrim colour', () => {
+    expect(imageLayerStyle(img({ dim: 20 }), 'var(--x)')!.scrim?.backgroundColor).toBe('color-mix(in srgb, var(--x) 20%, transparent)');
   });
 });
 

@@ -21,7 +21,7 @@ export const cdManage: Record<string, string> = {
   'kept locally': 'lokal gespeichert',
   'Continue editing': 'Weiter bearbeiten',
   'Drop a dashboard file to import': 'Dashboard-Datei zum Importieren ablegen',
-  '.json, up to 384 KiB': '.json, bis 384 KiB',
+  '.json, up to {max}': '.json, bis {max}',
   'Custom layouts': 'Eigene Layouts',
   'Last saved': 'Zuletzt gespeichert',
   'Widgets': 'Widgets',

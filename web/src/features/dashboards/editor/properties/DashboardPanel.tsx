@@ -2,7 +2,7 @@
 // shortcuts (auto-arrange, columns, spacing, default time range), the counts and the way into Design mode.
 // Name and default flag are metadata (PATCH, not undo steps); everything else is part of the document.
 import { useEffect, useMemo, useState } from 'react';
-import { LayoutTemplate, Palette, Star } from 'lucide-react';
+import { ImagePlus, LayoutTemplate, Palette, Star } from 'lucide-react';
 import { Button, Select, Slider, toast } from '@/components/ui';
 import { getLatest } from '@/lib/live';
 import type { Range } from '@/lib/series';
@@ -21,7 +21,7 @@ import { LIMITS, type DashboardDoc, type Device } from '../../model/types';
 import { registryLookup } from '../store';
 import { Note, SegField, SwitchField, TextField } from './controls';
 import { Figure, PanelBody, PanelHeader, Row, Section } from './parts';
-import { deviceName, mergedSettings, variantOf } from './shared';
+import { deviceName, mergedSettings, panelMemory, variantOf } from './shared';
 
 const COLS: Record<Device, readonly number[]> = { desktop: DESKTOP_COLS, tablet: TABLET_COLS, mobile: MOBILE_COLS };
 
@@ -114,9 +114,20 @@ export function DashboardPanel({ doc }: { doc: DashboardDoc }) {
         </Section>
         <Section memoryKey={memKey} title={t('Design')} collapsible={false}>
           <p className="text-2xs text-fg-3">{t('Colours, typography, spacing, background and presentation settings live in Design mode.')}</p>
-          <div>
+          <div className="flex flex-wrap gap-1.5">
             <Button size="sm" icon={<Palette className="size-3.5" />} onClick={() => st().setMode('design')}>
               {t('Open Design mode')}
+            </Button>
+            <Button
+              size="sm"
+              icon={<ImagePlus className="size-3.5" />}
+              onClick={() => {
+                // Design mode opens on the tab remembered in the panel memory (DesignPanel reads it when it mounts)
+                panelMemory('design').tab = 'background';
+                st().setMode('design');
+              }}
+            >
+              {t('Background image')}
             </Button>
           </div>
         </Section>

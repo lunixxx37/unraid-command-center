@@ -1,22 +1,28 @@
 // Design › Background (spec §8.7): solid (the Background role), gradient (two colours, angle dial with the
-// presets ↓ ↘ →, fixed while scrolling) or image (drop zone / "Choose image", fit, 3 × 3 anchor, dim scrim,
-// baked blur, fixed, remove) with the size readout and the legibility warning. External addresses cannot be
-// entered: the only way in is a local file, processed in the browser and stored as a same-origin asset.
+// presets ↓ ↘ →, fixed while scrolling) or image (drop zone / "Choose image", fit, placement, dim scrim, baked
+// blur, fixed, remove) with the size readout and the legibility warning. External addresses cannot be entered:
+// the only way in is a local file, processed in the browser and stored as a same-origin asset.
+// Placement: the 3 × 3 anchor as quick presets, a free focal point (drag in the placement preview, X / Y fields,
+// arrow keys, or "Position on canvas" for the on-canvas overlay) and a zoom; every change writes the nearest
+// anchor too, so older readers degrade gracefully.
 import { useEffect, useRef, useState, type DragEvent } from 'react';
-import { ArrowDown, ArrowDownRight, ArrowRight, ImagePlus, RefreshCw, Trash2 } from 'lucide-react';
+import { ArrowDown, ArrowDownRight, ArrowRight, ImagePlus, Move, RefreshCw, RotateCcw, Trash2 } from 'lucide-react';
 import { Button, ColorField, IconButton, Slider, Stepper } from '@/components/ui';
 import { t } from '@/i18n';
 import { useEditor } from '../../store';
 import { dashboardsClient, errorMessage } from '../../../client';
-import { assetUrl } from '../../../render/style';
+import { ANCHOR_FOCUS, assetUrl, effectiveZoom, imageFocus } from '../../../render/style';
 import { getPreset } from '../../../model/presets';
 import { setRole } from '../../../model/theme';
 import { contrast, formatHex, mix, parseColor, type RGBA } from '../../../model/color';
 import type { Background, Design } from '../../../model/types';
+import { sizeLabel } from '../../../model/validate';
+import { startBgPositioning, stopBgPositioning, useBgPositioner, withFocus, withoutPlacement, withZoom, zoomRange, type Focus } from '../../canvas/bgPosition';
 import { AnchorGrid, AngleDial, Note, SegField, SwitchField, segFits, type AnchorCell } from '../controls';
 import { Row, Section } from '../parts';
 import { concreteColor, formatKiB, rolesOf, themeSwatches, useRecentColors } from '../shared';
-import { DATA_URL_LIMIT, ImageError, decodeImageFile, processImage, statsOfUrl, type DecodedImage, type ImageStats } from './image';
+import { DATA_URL_LIMIT, ImageError, MAX_EDGE, decodeImageFile, processImage, statsOfUrl, type DecodedImage, type ImageStats } from './image';
+import { PlacementPreview } from './PlacementPreview';
 
 type ImageBg = Extract<Background, { kind: 'image' }>;
 type GradientBg = Extract<Background, { kind: 'gradient' }>;
@@ -236,7 +242,19 @@ function ImageControls({ bg, design, memoryKey, write, onDone }: { bg: ImageBg |
       const cur = useEditor.getState().doc?.design.background;
       const prev = cur && cur.kind === 'image' ? cur : null;
       write(
-        { kind: 'image', asset: r.hash, width: processed.width, height: processed.height, fit: prev?.fit ?? 'cover', position: prev?.position ?? 'center', dim: prev?.dim ?? 55, blur, ...(prev?.fixed ? { fixed: true } : {}) },
+        {
+          kind: 'image',
+          asset: r.hash,
+          width: processed.width,
+          height: processed.height,
+          fit: prev?.fit ?? 'cover',
+          position: prev?.position ?? 'center',
+          ...(prev && prev.focusX !== undefined && prev.focusY !== undefined ? { focusX: prev.focusX, focusY: prev.focusY } : {}),
+          ...(prev?.zoom !== undefined ? { zoom: prev.zoom } : {}),
+          dim: prev?.dim ?? 55,
+          blur,
+          ...(prev?.fixed ? { fixed: true } : {}),
+        },
         name,
         coalesce,
       );
@@ -298,18 +316,15 @@ function ImageControls({ bg, design, memoryKey, write, onDone }: { bg: ImageBg |
           className={`relative flex flex-col overflow-hidden rounded-[var(--cc-radius-md)] border border-dashed transition-colors dur-1 ${over ? 'border-accent bg-accent-bg' : 'border-line-2 bg-bg-2'}`}
         >
           {bg && url ? (
-            <div className="relative h-28 w-full" aria-hidden>
-              <div className="absolute inset-0" style={{ backgroundImage: `url("${url}")`, backgroundSize: bg.fit === 'tile' ? 'auto' : bg.fit, backgroundRepeat: bg.fit === 'tile' ? 'repeat' : 'no-repeat', backgroundPosition: bg.position.replace('-', ' '), backgroundColor: design.roles.background }} />
-              <div className="absolute inset-0" style={{ background: design.roles.background, opacity: dim / 100 }} />
-              <span className="absolute bottom-2 left-3 text-lg font-semibold" style={{ color: design.roles.text }}>
-                Aa
-              </span>
+            // the whole stored image (the crop is shown by the placement preview below)
+            <div className="relative h-20 w-full" aria-hidden>
+              <div className="absolute inset-1.5" style={{ backgroundImage: `url("${url}")`, backgroundSize: 'contain', backgroundRepeat: 'no-repeat', backgroundPosition: 'center' }} />
             </div>
           ) : (
             <div className="flex flex-col items-center gap-1.5 px-4 py-5 text-center">
               <ImagePlus className="size-6 text-fg-3" aria-hidden />
               <span className="text-xs text-fg-1">{t('Drop an image here')}</span>
-              <span className="text-2xs text-fg-3">{t('PNG, JPEG or WebP · stored up to 128 KiB')}</span>
+              <span className="text-2xs text-fg-3">{t('PNG, JPEG or WebP · stored up to {limit}', { limit: sizeLabel(DATA_URL_LIMIT) })}</span>
             </div>
           )}
           <div className="flex items-center gap-1.5 border-t border-line-1 bg-surface-1 px-2 py-1.5">
@@ -317,7 +332,7 @@ function ImageControls({ bg, design, memoryKey, write, onDone }: { bg: ImageBg |
               {bg ? t('Replace image') : t('Choose image')}
             </Button>
             <span className="num min-w-0 flex-1 truncate text-right text-2xs text-fg-3" aria-live="polite">
-              {statusLine ?? (bg ? (size ? t('{size} of {limit}', { size: formatKiB(size), limit: formatKiB(DATA_URL_LIMIT) }) : `${bg.width} × ${bg.height}`) : '')}
+              {statusLine ?? (bg ? (size ? t('{size} of {limit}', { size: formatKiB(size), limit: sizeLabel(DATA_URL_LIMIT) }) : `${bg.width} × ${bg.height}`) : '')}
             </span>
             {bg && (
               <IconButton label={t('Remove image')} tone="danger" disabled={!!busy} onClick={() => write({ kind: 'solid' }, t('Remove background image'))}>
@@ -343,7 +358,7 @@ function ImageControls({ bg, design, memoryKey, write, onDone }: { bg: ImageBg |
             {error}
           </div>
         )}
-        {!bg && !error && <p className="text-2xs text-fg-3">{t('The image is scaled to at most 1920 px and compressed in the browser. Addresses of external images cannot be used.')}</p>}
+        {!bg && !error && <p className="text-2xs text-fg-3">{t('The image is scaled to at most {edge} px and compressed in the browser (WebP or JPEG, PNG for transparency). Addresses of external images cannot be used.', { edge: MAX_EDGE })}</p>}
       </Section>
       {bg && (
         <Section memoryKey={memoryKey} title={t('Placement')}>
@@ -361,9 +376,7 @@ function ImageControls({ bg, design, memoryKey, write, onDone }: { bg: ImageBg |
               />
             )}
           </Row>
-          <Row label={t('Position')}>
-            {() => <AnchorGrid label={t('Image position')} value={bg.position} cells={POSITIONS.map((r) => r.map((c) => ({ ...c, name: t(c.name) })))} disabled={bg.fit === 'tile'} onChange={(v) => set({ position: v }, 'position')} />}
-          </Row>
+          <PlacementControls bg={bg} design={design} write={write} />
           <Row label={t('Dim')} help={t('A scrim in the Background colour keeps text legible.')}>
             {(lid) => <Slider labelledBy={lid} label={t('Dim')} className="w-full" min={0} max={90} step={5} unit="%" ticks={[55]} value={dim} onChange={(v) => set({ dim: v }, 'dim')} />}
           </Row>
@@ -405,3 +418,72 @@ function ImageControls({ bg, design, memoryKey, write, onDone }: { bg: ImageBg |
   );
 }
 
+
+// ---------------------------------------------------------------------------------------------------------------
+
+/** Placement of an image background: preview with focal point, X / Y, zoom, anchor presets, on-canvas positioning. */
+function PlacementControls({ bg, design, write }: { bg: ImageBg; design: Design; write: (b: Background, name: string, coalesce?: string) => void }) {
+  const device = useEditor((s) => s.device);
+  const positioning = useBgPositioner((s) => s.active);
+  const focus = imageFocus(bg);
+  const zoom = effectiveZoom(bg);
+  const range = zoomRange(bg.fit);
+  // the latest stored image background (several writes can happen between two renders while dragging)
+  const latest = (): ImageBg => {
+    const cur = useEditor.getState().doc?.design.background;
+    return cur && cur.kind === 'image' ? cur : bg;
+  };
+  const setFocus = (f: Focus, coalesce: string) => write(withFocus(latest(), f), t('Move background image'), coalesce);
+  // an anchor is highlighted only while the focal point is exactly that anchor
+  const anchor = ANCHOR_FOCUS[bg.position] && ANCHOR_FOCUS[bg.position].x === focus.x && ANCHOR_FOCUS[bg.position].y === focus.y ? bg.position : null;
+  const placed = bg.focusX !== undefined || bg.focusY !== undefined || bg.zoom !== undefined || bg.position !== 'center';
+
+  return (
+    <>
+      <PlacementPreview bg={bg} design={design} device={device} onFocus={setFocus} />
+      <Row label={t('Focal point')} help={t('Drag the preview or use the arrow keys (Shift: 10 %).')}>
+        {() => (
+          <div className="flex items-center gap-1.5">
+            <Stepper label={t('Focal point X')} letter="X" unit="%" min={0} max={100} step={1} width="4.75rem" value={Math.round(focus.x)} onChange={(v) => setFocus({ x: v, y: imageFocus(latest()).y }, 'focus:x')} />
+            <Stepper label={t('Focal point Y')} letter="Y" unit="%" min={0} max={100} step={1} width="4.75rem" value={Math.round(focus.y)} onChange={(v) => setFocus({ x: imageFocus(latest()).x, y: v }, 'focus:y')} />
+          </div>
+        )}
+      </Row>
+      <Row label={t('Zoom')} help={bg.fit === 'cover' ? t('Cover never zooms below 100 %, so no gaps appear.') : undefined}>
+        {(lid) => (
+          <Slider
+            labelledBy={lid}
+            label={t('Zoom background image')}
+            className="w-full"
+            min={range.min}
+            max={range.max}
+            step={5}
+            unit="%"
+            ticks={[100]}
+            value={zoom}
+            onChange={(v) => write(withZoom(latest(), v), t('Zoom background image'), 'zoom')}
+          />
+        )}
+      </Row>
+      <Row label={t('Presets')}>
+        {() => (
+          <AnchorGrid
+            label={t('Image position')}
+            value={anchor}
+            cells={POSITIONS.map((r) => r.map((c) => ({ ...c, name: t(c.name) })))}
+            onChange={(v) => write(withFocus(latest(), ANCHOR_FOCUS[v]), t('Change background position'), 'position')}
+          />
+        )}
+      </Row>
+      <div className="flex flex-wrap items-center gap-1.5">
+        <Button size="sm" icon={<Move className="size-3.5" />} aria-pressed={positioning} onClick={() => (positioning ? stopBgPositioning() : startBgPositioning())}>
+          {positioning ? t('Done positioning') : t('Position on canvas')}
+        </Button>
+        <Button size="sm" variant="tertiary" icon={<RotateCcw className="size-3.5" />} disabled={!placed} onClick={() => write(withoutPlacement(latest()), t('Reset background position'))}>
+          {t('Reset position')}
+        </Button>
+      </div>
+      {positioning && <p className="text-2xs text-fg-3">{t('Drag the image on the canvas. Ctrl + wheel zooms, arrow keys nudge, Enter or Escape when done.')}</p>}
+    </>
+  );
+}

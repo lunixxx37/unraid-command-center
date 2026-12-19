@@ -449,6 +449,65 @@
 .cdc-sins { height: 2px; background: var(--cc-accent); border-radius: 1px; }
 .cdc-sins > .cdc-tag { position: absolute; left: 50%; top: -9px; transform: translateX(-50%); }
 
+/* ---- Background image positioning (Design › Background › "Position on canvas", §8.7) ------------------------ */
+/* covers the sheet root (offsets set inline): widgets below cannot be hovered, selected or dragged */
+.cdc-bgpos {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  border-radius: 12px;
+  box-shadow: inset 0 0 0 2px var(--cc-accent);
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  outline: none;
+}
+.cdc-device[data-device="mobile"] .cdc-bgpos { border-radius: 18px; }
+.cdc-bgpos[data-dragging] { cursor: grabbing; }
+.cdc-bgpos:focus-visible { box-shadow: inset 0 0 0 2px var(--cc-accent), 0 0 0 3px var(--cc-accent-bg); }
+/* focal point: a small crosshair where the image's focal point sits in the box */
+.cdc-bgpos-focus {
+  position: absolute;
+  width: 22px;
+  height: 22px;
+  margin: -11px 0 0 -11px;
+  border-radius: 50%;
+  border: 2px solid var(--cc-accent);
+  box-shadow: 0 0 0 1px var(--cc-bg-0), inset 0 0 0 1px var(--cc-bg-0);
+  pointer-events: none;
+}
+.cdc-bgpos-focus::before,
+.cdc-bgpos-focus::after {
+  content: "";
+  position: absolute;
+  background: var(--cc-accent);
+}
+.cdc-bgpos-focus::before { left: 50%; top: -7px; bottom: -7px; width: 2px; margin-left: -1px; }
+.cdc-bgpos-focus::after { top: 50%; left: -7px; right: -7px; height: 2px; margin-top: -1px; }
+/* floating HUD: sticks to the top of the visible canvas while the sheet scrolls */
+.cdc-bgpos-hud {
+  position: sticky;
+  top: 12px;
+  margin: 12px auto 0;
+  width: max-content;
+  max-width: calc(100% - 24px);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 4px 4px 4px 10px;
+  border-radius: var(--cc-radius-md);
+  background: var(--cc-surface-3);
+  box-shadow: var(--cc-shadow-popover), 0 0 0 1px var(--cc-line-2);
+  color: var(--cc-text-1);
+  font: 500 var(--cc-text-xs) / 1.2 var(--cc-font-sans);
+  cursor: default;
+  white-space: nowrap;
+}
+.cdc-bgpos-icon { width: 14px; height: 14px; flex: none; color: var(--cc-accent); }
+.cdc-bgpos-values { font-variant-numeric: tabular-nums; }
+.cdc-bgpos-hint { color: var(--cc-text-3); overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+
 /* virtual anchor for a context menu at the pointer */
 .cdc-anchor { position: fixed; width: 1px; height: 1px; pointer-events: none; }
 

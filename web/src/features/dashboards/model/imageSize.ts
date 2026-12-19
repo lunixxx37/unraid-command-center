@@ -2,7 +2,7 @@
 // (zlib compresses runs of zeros about 1000:1), so an imported image is checked here before anything decodes it.
 // Mirrors imageSize() in server/src/dashboards/assets.ts.
 
-/** Largest accepted edge and pixel count of an imported background image (the editor re-encodes to ≤ 1920 px). */
+/** Largest accepted edge and pixel count of an imported background image (the editor re-encodes to ≤ 3840 px). */
 export const MAX_IMAGE_EDGE = 8192;
 export const MAX_IMAGE_PIXELS = 16 * 1024 * 1024;
 

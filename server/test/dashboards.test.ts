@@ -14,7 +14,7 @@ const store = await import('../src/dashboards/store.js');
 const assets = await import('../src/dashboards/assets.js');
 const routes = await import('../src/dashboards/routes.js');
 const { registerDashboardRoutes } = routes;
-const { LIMITS } = await import('../src/dashboards/limits.js');
+const { LIMITS, ASSET_QUOTA, BODY_LIMITS } = await import('../src/dashboards/limits.js');
 const Fastify = (await import('fastify')).default;
 
 dbm.openDb();
@@ -87,6 +87,20 @@ const PNG = pngOf(10, 10);
 const JPEG = jpegOf(64, 48);
 const WEBP = webpOf(40, 30);
 const dataUrl = (mime: string, b: Buffer) => `data:${mime};base64,${b.toString('base64')}`;
+/** Data URL of a valid image padded to exactly `len` characters (len - prefix must allow whole base64 quads). */
+const paddedDataUrl = (mime: string, img: Buffer, len: number) => {
+  const prefix = `data:${mime};base64,`;
+  const raw = ((len - prefix.length) / 4) * 3;
+  if (!Number.isInteger(raw) || raw < img.length) throw new Error('bad length');
+  const url = dataUrl(mime, Buffer.concat([img, Buffer.alloc(raw - img.length, 7)]));
+  if (url.length !== len) throw new Error('length mismatch');
+  return url;
+};
+/** Rounds a target length down so the base64 part is a whole number of quads. */
+const quadLen = (mime: string, len: number) => {
+  const prefix = `data:${mime};base64,`.length;
+  return prefix + Math.floor((len - prefix) / 4) * 4;
+};
 
 afterAll(() => {
   try {
@@ -260,6 +274,47 @@ describe('validateDoc', () => {
     expect(validateDoc(d).ok).toBe(true);
     d.design.background.asset = 'https://example.com/x.png';
     expect(validateDoc(d).ok).toBe(false);
+  });
+
+  it('validates the focal point and zoom of image backgrounds', () => {
+    const bgOf = (extra: Record<string, unknown>) => {
+      const d = makeDoc();
+      d.design.background = { kind: 'image', asset: 'a'.repeat(64), width: 1920, height: 1080, fit: 'cover', position: 'top-left', dim: 0, blur: 0, ...extra };
+      const r = validateDoc(d);
+      return r.ok ? (r.value.design.background as Record<string, unknown>) : null;
+    };
+    // absent: no keys are written
+    let bg = bgOf({});
+    expect(bg).not.toBeNull();
+    expect('focusX' in bg! || 'focusY' in bg! || 'zoom' in bg!).toBe(false);
+    // valid values are kept (focus rounded to 2 decimals, position untouched)
+    bg = bgOf({ focusX: 12.3456, focusY: 0, zoom: 150 });
+    expect(bg).toMatchObject({ focusX: 12.35, focusY: 0, zoom: 150, position: 'top-left' });
+    bg = bgOf({ focusX: 100, focusY: 33.333333 });
+    expect(bg).toMatchObject({ focusX: 100, focusY: 33.33 });
+    expect('zoom' in bg!).toBe(false);
+    // out of range: clamped
+    expect(bgOf({ focusX: -20, focusY: 250, zoom: 1000 })).toMatchObject({ focusX: 0, focusY: 100, zoom: 400 });
+    expect(bgOf({ zoom: 5 })).toMatchObject({ zoom: 25 });
+    expect(bgOf({ zoom: -3 })).toMatchObject({ zoom: 25 });
+    // zoom is an integer
+    expect(bgOf({ zoom: 133.6 })).toMatchObject({ zoom: 134 });
+    expect(bgOf({ zoom: 99.4 })).toMatchObject({ zoom: 99 });
+    // a lone axis is dropped (also one sent as null, which is what JSON makes of NaN / Infinity)
+    for (const extra of [{ focusX: 40 }, { focusY: 60 }, { focusX: 40, focusY: null }, JSON.parse(JSON.stringify({ focusX: NaN, focusY: 50 }))]) {
+      bg = bgOf(extra);
+      expect(bg).not.toBeNull();
+      expect('focusX' in bg! || 'focusY' in bg!).toBe(false);
+    }
+    expect('zoom' in bgOf({ zoom: null })!).toBe(false);
+    // a wrong type is an issue like every other number field
+    for (const extra of [{ focusX: '50', focusY: 50 }, { focusX: 50, focusY: true }, { zoom: '150' }, { zoom: {} }]) {
+      const d = makeDoc();
+      d.design.background = { kind: 'image', asset: 'a'.repeat(64), width: 10, height: 10, fit: 'contain', position: 'center', dim: 0, blur: 0, ...extra };
+      const r = validateDoc(d);
+      expect(r.ok).toBe(false);
+      if (!r.ok) expect(r.issues[0].path).toMatch(/^design\.background\.(focusX|focusY|zoom)$/);
+    }
   });
 });
 
@@ -482,10 +537,19 @@ describe('assets', () => {
     expect(assets.decodeDataUrl(dataUrl('image/png', Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"></svg>')))).toMatchObject({ ok: false, error: 'unsupported' });
     expect(assets.decodeDataUrl(dataUrl('image/svg+xml', PNG))).toMatchObject({ ok: false, error: 'unsupported' });
     expect(assets.decodeDataUrl('https://example.com/a.png')).toMatchObject({ ok: false, error: 'invalid' });
-    expect(assets.decodeDataUrl(dataUrl('image/png', Buffer.concat([PNG, Buffer.alloc(100 * 1024)])))).toMatchObject({ ok: false, error: 'too_large' });
+    expect(assets.decodeDataUrl(dataUrl('image/png', Buffer.concat([PNG, Buffer.alloc(800 * 1024)])))).toMatchObject({ ok: false, error: 'too_large' });
     // the dimensions come from the header
     expect(assets.decodeDataUrl(dataUrl('image/jpeg', JPEG))).toMatchObject({ ok: true, width: 64, height: 48 });
     expect(assets.decodeDataUrl(dataUrl('image/webp', WEBP))).toMatchObject({ ok: true, width: 40, height: 30 });
+  });
+
+  it('accepts data URLs up to 1 MiB', () => {
+    expect(LIMITS.imageDataUrlBytes).toBe(1024 * 1024);
+    // between the old 128 KiB limit and the new one
+    expect(assets.decodeDataUrl(paddedDataUrl('image/jpeg', jpegOf(3840, 2160), quadLen('image/jpeg', 300 * 1024)))).toMatchObject({ ok: true, width: 3840, height: 2160 });
+    const max = quadLen('image/png', LIMITS.imageDataUrlBytes);
+    expect(assets.decodeDataUrl(paddedDataUrl('image/png', PNG, max))).toMatchObject({ ok: true });
+    expect(assets.decodeDataUrl(paddedDataUrl('image/png', PNG, max + 4))).toMatchObject({ ok: false, error: 'too_large' });
   });
 
   it('rejects images that declare a huge canvas (decompression bomb, SEC-1)', () => {
@@ -502,9 +566,13 @@ describe('assets', () => {
     const t0 = 10_000_000;
     const used = assets.putAsset(Buffer.concat([PNG, Buffer.from('used')]), 'image/png', t0);
     const unused = assets.putAsset(Buffer.concat([PNG, Buffer.from('unused')]), 'image/png', t0);
+    const mentioned = assets.putAsset(Buffer.concat([PNG, Buffer.from('mentioned')]), 'image/png', t0);
     expect(used.hash).toMatch(/^[0-9a-f]{64}$/);
     const d = makeDoc();
     d.design.background = { kind: 'image', asset: used.hash, width: 10, height: 10, fit: 'cover', position: 'center', dim: 0, blur: 0 };
+    // a hash anywhere else in the document (here a section title) does not keep the asset
+    d.sections[0].title = mentioned.hash;
+    d.sections[0].headerStyle = 'rule';
     const v = validateDoc(d);
     if (!v.ok) throw new Error();
     expect(store.create(9, { id: nid('d'), name: 'Img', doc: v.value }).ok).toBe(true);
@@ -512,12 +580,14 @@ describe('assets', () => {
     expect(r.assets).toBeGreaterThanOrEqual(1);
     expect(assets.assetExists(used.hash)).toBe(true);
     expect(assets.assetExists(unused.hash)).toBe(false);
+    expect(assets.assetExists(mentioned.hash)).toBe(false);
   });
 });
 
 // ---------------------------------------------------------------------------
 describe('routes', () => {
-  const app = Fastify();
+  // same global body limit as the server bootstrap (src/index.ts), so the per-route limits are really tested
+  const app = Fastify({ bodyLimit: 256 * 1024 });
   const audits: string[] = [];
   beforeAll(async () => {
     app.addHook('onRequest', async (req) => {
@@ -598,16 +668,41 @@ describe('routes', () => {
     expect(r.statusCode).toBe(404);
   });
 
+  it('accepts uploads above the global body limit up to 1 MiB and refuses larger ones', async () => {
+    routes.resetUploadQuota();
+    expect(BODY_LIMITS.asset).toBeGreaterThan(LIMITS.imageDataUrlBytes);
+    // 600 KiB: larger than the old 128 KiB limit and the global 256 KiB body limit
+    const mid = paddedDataUrl('image/jpeg', jpegOf(3840, 2160), quadLen('image/jpeg', 600 * 1024));
+    let r = await app.inject({ method: 'POST', url: '/api/dashboards/assets', headers: { 'x-user': '79' }, payload: { dataUrl: mid } });
+    expect(r.statusCode).toBe(200);
+    expect(r.json()).toMatchObject({ type: 'image/jpeg', width: 3840, height: 2160 });
+    // exactly at the limit
+    const max = paddedDataUrl('image/png', pngOf(3000, 2000), quadLen('image/png', LIMITS.imageDataUrlBytes));
+    r = await app.inject({ method: 'POST', url: '/api/dashboards/assets', headers: { 'x-user': '79' }, payload: { dataUrl: max } });
+    expect(r.statusCode).toBe(200);
+    // over the data URL limit but inside the body limit: 413 with the message of the route
+    const over = paddedDataUrl('image/png', pngOf(3000, 2001), quadLen('image/png', LIMITS.imageDataUrlBytes) + 4);
+    r = await app.inject({ method: 'POST', url: '/api/dashboards/assets', headers: { 'x-user': '79' }, payload: { dataUrl: over } });
+    expect(r.statusCode).toBe(413);
+    expect(r.json()).toMatchObject({ error: 'too_large' });
+    expect(r.json().message).toMatch(/1024 KiB/);
+    // over the body limit: Fastify refuses it before the handler
+    r = await app.inject({ method: 'POST', url: '/api/dashboards/assets', headers: { 'x-user': '79' }, payload: { dataUrl: over, pad: 'x'.repeat(128 * 1024) } });
+    expect(r.statusCode).toBe(413);
+    routes.resetUploadQuota();
+  });
+
   it('limits new uploads per user (SEC-4)', async () => {
     routes.resetUploadQuota();
-    const uploads = Array.from({ length: 31 }, (_, i) => Buffer.concat([pngOf(10 + i, 10), Buffer.from(`q${i}`)]));
+    const n = ASSET_QUOTA.uploads;
+    const uploads = Array.from({ length: n + 1 }, (_, i) => Buffer.concat([pngOf(10 + i, 10), Buffer.from(`q${i}`)]));
     let last = 0;
     for (const b of uploads) last = (await app.inject({ method: 'POST', url: '/api/dashboards/assets', headers: { 'x-user': '77' }, payload: { dataUrl: dataUrl('image/png', b) } })).statusCode;
     expect(last).toBe(429);
     // re-uploading a stored image is free, another user has an own quota
     let r = await app.inject({ method: 'POST', url: '/api/dashboards/assets', headers: { 'x-user': '77' }, payload: { dataUrl: dataUrl('image/png', uploads[0]) } });
     expect(r.statusCode).toBe(200);
-    r = await app.inject({ method: 'POST', url: '/api/dashboards/assets', headers: { 'x-user': '78' }, payload: { dataUrl: dataUrl('image/png', uploads[30]) } });
+    r = await app.inject({ method: 'POST', url: '/api/dashboards/assets', headers: { 'x-user': '78' }, payload: { dataUrl: dataUrl('image/png', uploads[n]) } });
     expect(r.statusCode).toBe(200);
     routes.resetUploadQuota();
   });

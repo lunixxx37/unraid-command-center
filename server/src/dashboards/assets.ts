@@ -22,7 +22,7 @@ export function sniffImage(b: Uint8Array): AssetType | null {
   return null;
 }
 
-/** Largest accepted edge and pixel count of a background image (the editor re-encodes to ≤ 1920 px). */
+/** Largest accepted edge and pixel count of a background image (the editor re-encodes to ≤ 3840 px). */
 export const MAX_IMAGE_EDGE = 8192;
 export const MAX_IMAGE_PIXELS = 16 * 1024 * 1024;
 

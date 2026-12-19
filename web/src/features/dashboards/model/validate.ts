@@ -124,7 +124,9 @@ export const MSG = {
   groupNested: 'A group inside a group was dissolved.',
   groupSmall: 'A group with fewer than two widgets was dissolved.',
   groupDepth: 'Groups nested too deeply were removed.',
-  imageSize: 'Removed: the background image is above the 128 KiB limit.',
+  /** {max}: LIMITS.imageDataUrlBytes formatted by sizeLabel(), e.g. '1 MiB' (the issue carries the argument) */
+  imageSize: 'Removed: the background image is above the {max} limit.',
+  focusDropped: 'The focal point of the background image was incomplete and was removed; the anchor position applies.',
   imageExternal: 'Removed: an external image address is not allowed.',
   imageType: 'Removed: the background image is not a JPEG, PNG or WebP image.',
   imageDimensions: 'Removed: the background image is larger than 8192 pixels per side.',
@@ -188,6 +190,10 @@ function cleanText(s: string, multiline: boolean): string {
   return multiline ? s.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, '') : s.replace(/[\u0000-\u001f\u007f]/g, ' ').replace(INVISIBLE_RE, '');
 }
 const kib = (bytes: number) => Math.round((bytes / 1024) * 10) / 10;
+/** A byte limit as a short unit label: '1 MiB', '1.5 MiB', '128 KiB' (unit symbols need no translation). */
+export function sizeLabel(bytes: number): string {
+  return bytes >= 1024 * 1024 ? `${Math.round((bytes / (1024 * 1024)) * 100) / 100} MiB` : `${kib(bytes)} KiB`;
+}
 /** Short display form of a rejected value (never serialises nested structures of hostile input). */
 const short = (v: unknown): string => {
   const s = typeof v === 'string' ? v : v !== null && typeof v === 'object' ? (Array.isArray(v) ? '[…]' : '{…}') : String(v);
@@ -645,6 +651,8 @@ class Normalizer {
         height: this.num(o, 'height', path, 1, 8192, 1, 1080),
         fit: this.enumOf(o, 'fit', path, ['cover', 'contain', 'tile'] as const, 'cover'),
         position: this.enumOf(o, 'position', path, POSITIONS, 'center'),
+        ...this.imageFocus(o, path),
+        ...this.imageZoom(o, path),
         dim: this.num(o, 'dim', path, 0, 90, 1, 55),
         blur: this.num(o, 'blur', path, 0, 24, 1, 0),
         ...(own(o, 'fixed') === true ? { fixed: true } : {}),
@@ -652,6 +660,42 @@ class Normalizer {
     }
     this.adjusted(`${path}.kind`, MSG.value);
     return { kind: 'solid' };
+  }
+
+  /**
+   * Free focal point of an image background (§8.7): % of the image with 2 decimals, both axes or neither. Out of
+   * range is clamped (adjusted); a lone axis or a non-finite value drops both (adjusted; the anchor applies).
+   * Absent → no keys (old documents stay as they were).
+   */
+  imageFocus(o: JsonObject, path: string): { focusX?: number; focusY?: number } {
+    const rx = own(o, 'focusX');
+    const ry = own(o, 'focusY');
+    if (rx === undefined && ry === undefined) return {};
+    const finite = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
+    if (!finite(rx) || !finite(ry)) {
+      this.adjusted(`${path}.${rx === undefined || finite(rx) ? 'focusY' : 'focusX'}`, MSG.focusDropped);
+      return {};
+    }
+    const axis = (key: 'focusX' | 'focusY', v: number) => {
+      const c = Math.min(100, Math.max(0, v));
+      const r = Math.round(c * 100) / 100;
+      if (c !== v) this.adjusted(`${path}.${key}`, MSG.number, { old: short(v), new: r });
+      return r;
+    };
+    return { focusX: axis('focusX', rx), focusY: axis('focusY', ry) };
+  }
+
+  /** Zoom of an image background (§8.7): integer % in 25–400, absent → no key; anything else is adjusted. */
+  imageZoom(o: JsonObject, path: string): { zoom?: number } {
+    const v = own(o, 'zoom');
+    if (v === undefined) return {};
+    if (typeof v !== 'number' || !Number.isFinite(v)) {
+      this.adjusted(`${path}.zoom`, MSG.value);
+      return {};
+    }
+    const r = Math.round(Math.min(400, Math.max(25, v)));
+    if (r !== v) this.adjusted(`${path}.zoom`, MSG.number, { old: short(v), new: r });
+    return { zoom: r };
   }
 
   presentation(v: unknown, path: string): PresentationSettings {
@@ -1056,7 +1100,11 @@ export function parseExportFile(text: string, bytes: number, ctx: NormalizeConte
     const dataUrl = img ? own(img, 'dataUrl') : undefined;
     const problem = dataUrl === undefined ? MSG.imageMissing : checkImageDataUrl(dataUrl);
     if (problem) {
-      issues.push({ severity: 'adjusted', path: 'image', message: problem });
+      issues.push(
+        problem === MSG.imageSize
+          ? { severity: 'adjusted', path: 'image', message: problem, args: { max: sizeLabel(LIMITS.imageDataUrlBytes) } }
+          : { severity: 'adjusted', path: 'image', message: problem },
+      );
       doc = { ...doc, design: { ...doc.design, background: { kind: 'solid' } } };
     } else image = { dataUrl: (dataUrl as string).trim() };
   }

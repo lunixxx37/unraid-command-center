@@ -3,7 +3,7 @@
 // handler here only works on rows of req.session.userId.
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { L } from '../i18n.js';
-import { ASSET_QUOTA, BODY_LIMITS, DASHBOARD_ID_RE } from './limits.js';
+import { ASSET_QUOTA, BODY_LIMITS, DASHBOARD_ID_RE, LIMITS } from './limits.js';
 import { cleanName, docAsset, validateDoc, validatePrefs } from './validate.js';
 import { assetBytesTotal, assetExists, decodeDataUrl, getAsset, hashBytes as hashOf, MAX_IMAGE_EDGE, putAsset } from './assets.js';
 import * as store from './store.js';
@@ -112,7 +112,7 @@ export function registerDashboardRoutes(app: FastifyInstance, audit: AuditFn) {
     if (!d.ok) {
       const message =
         d.error === 'too_large'
-          ? L('The image is larger than 128 KiB.', 'Das Bild ist größer als 128 KiB.')
+          ? L('The image is larger than {max} KiB.', 'Das Bild ist größer als {max} KiB.', { max: LIMITS.imageDataUrlBytes / 1024 })
           : d.error === 'unsupported'
             ? L('Only JPEG, PNG and WebP images are accepted.', 'Nur JPEG-, PNG- und WebP-Bilder sind erlaubt.')
             : d.error === 'dimensions'

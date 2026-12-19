@@ -109,7 +109,9 @@ export function Slider({ value, onChange, onCommit, min, max, step = 1, unit, fo
     const v = parseNumberInput(editing);
     setEditing(null);
     if (Number.isNaN(v)) return;
-    onCommit?.(set(v));
+    // set() must run even without onCommit (`onCommit?.(set(v))` would skip it)
+    const s = set(v);
+    onCommit?.(s);
   };
 
   return (
@@ -153,7 +155,8 @@ export function Slider({ value, onChange, onCommit, min, max, step = 1, unit, fo
             if (next === null) return;
             e.preventDefault();
             e.stopPropagation();
-            onCommit?.(set(next));
+            const s = set(next);
+            onCommit?.(s);
           }}
         />
       </div>

@@ -41,7 +41,7 @@ export interface VersionsResp { items: { id: number; savedAt: number; rev: numbe
 /** GET /api/dashboards/:id/versions/:vid */
 export interface VersionResp { doc: DashboardDoc; savedAt: number; rev: number }
 
-/** POST /api/dashboards/assets  body { dataUrl } (JPEG/PNG/WebP, ≤ 128 KiB data-URL), bodyLimit 192 KiB.
+/** POST /api/dashboards/assets  body { dataUrl } (JPEG/PNG/WebP, ≤ 1 MiB data-URL), bodyLimit 1 MiB + 64 KiB.
  *  Server checks the file signature, stores by sha256 of the bytes. GET /api/dashboards/assets/:hash serves it
  *  (content type from signature, nosniff, immutable cache). */
 export interface AssetReq { dataUrl: string }

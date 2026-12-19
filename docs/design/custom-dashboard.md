@@ -126,10 +126,11 @@ Every operation that copies content creates **new ids and remaps every reference
 | Widgets per dashboard | 60 | group members count. A notice appears from 40: "Many live widgets can slow down older devices" |
 | Sections per dashboard | 12 | |
 | Dashboard document (draft or saved version) | 192 KiB | UTF-8 bytes of the serialised JSON **without** the background image |
-| Background image | 128 KiB | length of the data-URL string after processing (about 96 KiB of image data; base64 adds one third) |
-| Export / import file | 384 KiB | file size; a file holds the document and the embedded image |
+| Background image | 1 MiB | length of the data-URL string after processing (about 768 KiB of image data; base64 adds one third). The editor scales to at most 3840 px on the long edge (§8.7) |
+| Export / import file | 1.5 MiB | file size; a file holds the document and the embedded image |
+| Image uploads | 60 uploads or 16 MiB per user and 24 h; 256 MiB of stored images in total | new images only; above the per-user quota the server answers `429`, above the total `507` |
 
-Server side these need explicit per-route body limits, because the global limit is 256 KiB including the JSON wrapper: draft and save routes `bodyLimit` 256 KiB (document plus wrapper), image route 192 KiB, import route 512 KiB. A document that passes the file check but exceeds 192 KiB after normalisation is an import error (§12.2).
+Server side these need explicit per-route body limits, because the global limit is 256 KiB including the JSON wrapper: draft and save routes `bodyLimit` 256 KiB (document plus wrapper), image route 1 MiB + 64 KiB (data URL plus wrapper). There is no separate import route: an import uploads the embedded image through the image route and then creates the dashboard through the create route (256 KiB, cause `import`), so the export file is never sent to the server as a whole. A document that passes the file check but exceeds 192 KiB after normalisation is an import error (§12.2).
 
 ---
 
@@ -191,7 +192,7 @@ Keyboard: cards are a roving-tabindex grid (arrow keys move, `Enter` opens, `E` 
 | Search without result | Empty state (DS §6.20): "No dashboard named ‘<query>’" · "Clear search" |
 | Loading | skeleton cards in the shape of the later cards, after 150 ms |
 | List could not be loaded | Error state (DS §6.20) with "Retry". Drafts kept locally are still listed, marked "kept locally" |
-| File dragged over the page | the content dims to 40 %, a dashed accent drop zone fills the content area: "Drop a dashboard file to import" · ".json, up to 384 KiB" |
+| File dragged over the page | the content dims to 40 %, a dashed accent drop zone fills the content area: "Drop a dashboard file to import" · ".json, up to 1.5 MiB" (the limit is read from `LIMITS.fileBytes`) |
 
 ---
 
@@ -1127,13 +1128,52 @@ Preset name with "· edited" and "Reset style to preset" · the seven colour rol
 |---|---|
 | **Solid** | one colour field (the Background role) |
 | **Gradient** | two colour fields, angle (dial stepper 0–360°, presets ↓ ↘ →), "Fixed while scrolling" toggle. Fixed is implemented as a separate layer behind the content that is `position: sticky` at viewport size; `background-attachment: fixed` is not used (unsupported on iOS, repaints on every scroll) |
-| **Image** | drop zone / "Choose image" · fit (Cover · Contain · Tile) · position (3 × 3 anchor grid) · dim (slider 0–90 %, a scrim in the Background colour so text stays legible, default 55 %) · blur (0–24 px, see below) · "Fixed while scrolling" · "Remove image" |
+| **Image** | section "Image": drop zone / "Choose image" ("Replace image" once set) · size readout · "Remove image". Section "Placement": fit (Cover · Contain · Tile) · placement preview · focal point X / Y · zoom · presets (3 × 3 anchor grid) · "Position on canvas" · "Reset position" · dim (slider 0–90 %, a scrim in the Background colour so text stays legible, default 55 %) · blur (0–24 px, see below) · "Fixed while scrolling" |
+
+The Dashboard panel (nothing selected, Build mode) has a **Background image** button next to "Open Design mode"; it opens Design mode on this tab.
+
+**Placement model.** The image background stores `fit`, the 3 × 3 anchor `position` and three optional fields (schema v1, additive):
+
+| Field | Meaning |
+|---|---|
+| `focusX`, `focusY` | Free focal point in % of the image, 0–100 (0 = left / top), two decimals. Both or neither: a lone or non-numeric axis drops both on import (adjusted) and the anchor applies. When present they override `position`; `position` is still written as the nearest anchor (each axis snapped to 0 / 50 / 100 by thirds) so older readers degrade gracefully |
+| `zoom` | Integer %, stored 25–400, absent = 100. Effective range: Cover 100–400 (never reveals gaps), Contain and Tile 25–400 |
+
+Documents without these fields render exactly as before (anchor position, 100 %).
+
+**Rendering** (`imageLayerStyle` in `render/style.ts`). The image is its own layer inside a clipping box that fills the dashboard root (or the sticky fixed layer), below the sheet; the scrim and the raster dots lie above it. `background-position` is `x% y%` with x / y the focal point (or the anchor's 0 / 50 / 100). Cover and Contain: `background-size` is the fit, no repeat, and the zoom is a `transform: scale(zoom / 100)` with `transform-origin` equal to the background position, so the focal point stays in place while zooming. Tile: the tile is `width × zoom / 100` CSS px wide, repeated, no transform.
+
+**Placement controls**
+
+| Control | Behaviour |
+|---|---|
+| Placement preview | The image drawn with the renderer's own layers, in the shape of the image's real box on the canvas (the whole sheet, or one screen when fixed; a tall sheet gives a narrow box at most 16 rem high), with tiles scaled by preview width / sheet width, so the crop and the tile density match the dashboard; before the canvas has drawn the image it falls back to the shape of the current editor device (Desktop 16 : 10, Tablet 3 : 4, Mobile 9 : 19.5). With the scrim and a sample "Aa" in the Text colour. A crosshair marks the focal point. A focusable 2D slider ("X 50 %, Y 50 %"): dragging moves the image with the pointer; arrow keys move the focal point 1 %, `Shift` 10 % |
+| Focal point | X and Y steppers, 0–100 % |
+| Zoom | Slider in %, step 5, tick at 100; 100–400 for Cover, 25–400 for Contain and Tile. Help for Cover: "Cover never zooms below 100 %, so no gaps appear." |
+| Presets | The 3 × 3 anchors as quick presets: a click writes the anchor and its focal point. A cell is highlighted only while the focal point sits exactly on it. Also available for Tile |
+| Position on canvas | Toggles the on-canvas overlay (below); reads "Done positioning" while it is on |
+| Reset position | Centre anchor, no focal point, zoom 100. Disabled when nothing is placed |
+
+Dragging maps the pointer delta to the focal point so the image follows the pointer: on an axis where the image overflows the box the focal point moves against the pointer; on an axis with free space (Contain, zoom below 100) the image moves within that space; an axis that fits exactly does not move. Every focal-point change also writes the nearest anchor. One drag is one undo step, however long the pointer pauses; the step names are "Move background image", "Zoom background image", "Change background position" and "Reset background position". Replacing the image keeps fit, position, focal point, zoom, dim and fixed.
+
+**On-canvas positioning.** "Position on canvas" lays an overlay over the dashboard sheet (widgets cannot be selected or dragged while it is on) and takes focus:
+
+- drag: the image follows the pointer; box size and pointer movement are measured on screen, so the canvas zoom cancels out;
+- `Ctrl` + wheel: zoom 10 % per notch (a touchpad pinch arrives as `Ctrl` + wheel); the plain wheel keeps scrolling the canvas and does not change the canvas zoom;
+- arrow keys: focal point 1 %, `Shift` 10 %;
+- a floating bar shows "X 34 % · Y 60 % · 150 %", the hint "Drag to move · Ctrl + wheel to zoom" and **Done**; `Enter` or `Esc` on the overlay also finish. When focus is elsewhere, the editor's `Esc` closes the overlay before panels; Design mode is never left.
+
+Opening and finishing are announced. The overlay exists only in Design mode with an image background, not in Preview or a version preview, and switches itself off when that no longer holds.
 
 Image rules (CSP, G10):
 
-- **Processing in the browser.** The file is decoded, scaled down to at most 1920 px on the long edge, blurred if a blur is set, and re-encoded on a canvas. Output format: **JPEG** (quality stepped down from 0.82 until the limit is met), PNG only for images with transparency. WebP is accepted as input but not produced, because canvas WebP encoding silently falls back to PNG in Safari. Accepted input: PNG, JPEG, WebP. SVG files are not accepted.
-- **Blur is baked in** during processing (canvas `filter`); no runtime `filter: blur()` runs on a wall display (DS §4.5). The slider re-processes from the original while it is still in memory, that is in the editing session in which the image was chosen. Later the control reads "Blur 12 px · choose the image again to change".
-- **Limit: 128 KiB**, measured as the length of the resulting data-URL string. The panel shows the result ("84 KiB of 128 KiB") and, above the limit after the lowest quality step, "Image is too large after compression (212 KiB). Use a smaller or simpler image."
+- **Processing in the browser.** Accepted input: PNG, JPEG, WebP up to 40 MiB, checked by file signature. SVG files are not accepted. The file is decoded, scaled down to at most **3840 px** on the long edge (never enlarged), blurred if a blur is set, and re-encoded on a canvas:
+  - opaque images: **WebP** when the browser's canvas encodes it (checked once with a 1 × 1 canvas), otherwise **JPEG**; quality stepped down from 0.86 to 0.44;
+  - images with transparency: **PNG**, and when the PNG does not fit, WebP with alpha (if available);
+  - a result in another format than requested (a browser silently falling back to PNG) is skipped;
+  - only after the lowest quality failed is the next smaller long edge tried: 3840 → 3200 → 2560 → 1920 → 1600 → 1280 px (an image smaller than 3840 px is tried once at its own size).
+- **Blur is baked in** during processing (canvas `filter`); no runtime `filter: blur()` runs on a wall display (DS §4.5). The blur value means px at a 1920 px long edge and is scaled with the output size. The slider re-processes from the original while it is still in memory, that is in the editing session in which the image was chosen. Later the control reads "Blur 12 px · choose the image again to change".
+- **Limit: 1 MiB**, measured as the length of the resulting data-URL string. The panel shows the result ("812 KiB of 1 MiB") and, above the limit after the smallest edge and lowest quality step, "Image is too large after compression (1212 KiB). Use a smaller or simpler image."
 - **Storage as an asset.** The processed image is sent once to `POST /api/dashboards/assets` and stored by the server under the hash of its bytes (the server computes the hash; `crypto.subtle` does not exist in the browser over HTTP). The dashboard stores only `{ asset: <hash>, width, height }`. The image is served from the same origin (`GET /api/dashboards/assets/<hash>`, content type from the checked file signature, `nosniff`, immutable caching), which the existing `img-src 'self'` policy allows. Drafts, the local mirror, the undo history and the ten saved versions therefore stay small. `maintain()` removes assets that no dashboard, draft or version references. The server accepts only JPEG, PNG and WebP by file signature and enforces the size limit again.
 - An **export file** embeds the image as a data URL so the file is self-contained; import uploads it as an asset again (§12).
 - **Addresses of external images cannot be entered**; the field does not exist.
@@ -1314,7 +1354,7 @@ Copying to the system clipboard is not offered (not available over plain HTTP, G
 ```
 ┌▌IMPORT REVIEW  [⚠ 2 warnings] [ⓘ 1 adjusted]   widgets[6].type           Unknown widget type "net.packetloss". It is kept as …   [Import as new dashboard]
 │ [▯] Network Monitoring                         widgets[3].data.interface  Interface "bond0" does not exist on this server. …       [Cancel]
-│     network-wall.json · 18.4 KiB · format v1   design.background.image    Removed: 412 KiB is above the 128 KiB limit. …
+│     network-wall.json · 18.4 KiB · format v1   design.background.image    Removed: the background image is above the 1 MiB limit.
 │ 14 widgets · 3 sections · theme Cyber Blue     Imported files are read as data only. Scripts, HTML and external addresses …
 ```
 
@@ -1325,9 +1365,9 @@ Copying to the system clipboard is not offered (not available over plain HTTP, G
 
 | Severity | Meaning | Examples (text shown) |
 |---|---|---|
-| **Error** (blocks; the button is disabled and reads "Cannot import") | the file cannot be used | "This is not a JSON file. Line 41: unexpected end of file." · "This JSON file is not a dashboard export (no dashboard format marker)." · "This export was created by a newer version (format v3). This server reads up to v1. Update the Command Center." · "The file is 412 KiB. The limit is 384 KiB." · "The dashboard is 231 KiB after reading. The limit is 192 KiB. Remove widgets or shorten texts and export again." (a file can pass the file check and still exceed the document limit after normalisation) · "`widgets` is missing or not a list." · "The dashboard has 84 widgets. The limit is 60." |
+| **Error** (blocks; the button is disabled and reads "Cannot import") | the file cannot be used | "This is not a JSON file. Line 41: unexpected end of file." · "This JSON file is not a dashboard export (no dashboard format marker)." · "This export was created by a newer version (format v3). This server reads up to v1. Update the Command Center." · "The file is 1712 KiB. The limit is 1536 KiB." · "The dashboard is 231 KiB after reading. The limit is 192 KiB. Remove widgets or shorten texts and export again." (a file can pass the file check and still exceed the document limit after normalisation) · "`widgets` is missing or not a list." · "The dashboard has 84 widgets. The limit is 60." |
 | **Warning** (import possible) | something will differ on this server | "Unknown widget type "x". It is kept as a placeholder and can be replaced in the editor." · "Interface / container / disk "x" does not exist on this server. The widget will use <fallback> / shows ‘Not found’." · "‘GPU Fan Speed’ has no data source on this server and will show as unavailable." · "Link target dashboard not found; the widget links to its default area." · "‘Top Countries’ cannot show 6 h. It will show 24 h." |
-| **Adjusted** (info) | a value was corrected automatically | "`w` was 0 and was set to the minimum 2." · "Colour "blue" is not a hex value; the theme colour is used." · "Removed: the background image is above the 128 KiB limit." · "Removed: an external image address is not allowed." · "Removed: the background image is not a JPEG, PNG or WebP image." · "Text shortened to 4,000 characters." · "A link in ‘Notes’ uses an unsupported address and is shown as text." · "A group inside a group was dissolved." |
+| **Adjusted** (info) | a value was corrected automatically | "`w` was 0 and was set to the minimum 2." · "Colour "blue" is not a hex value; the theme colour is used." · "Removed: the background image is above the 1 MiB limit." · "The focal point of the background image was incomplete and was removed; the anchor position applies." · "Removed: an external image address is not allowed." · "Removed: the background image is not a JPEG, PNG or WebP image." · "Text shortened to 4,000 characters." · "A link in ‘Notes’ uses an unsupported address and is shown as text." · "A group inside a group was dissolved." |
 
 After a successful import: the new card appears first in the grid with one flash, toast "Imported ‘Network Monitoring’" with "Edit". An **unknown widget** is a placeholder on the canvas: dashed frame, `puzzle` icon, "Unknown widget ‘net.packetloss’", buttons "Replace …" and "Remove"; its data is preserved on re-export.
 
@@ -1443,7 +1483,7 @@ What is translated and what is not: widget type names, variant and setting label
 | Preset applied | Preset ‘<name>’ applied · Undo |
 | Preset overrides | <n> widgets keep their own colours · Reset them |
 | Preset edited | <name> · edited · Reset style to preset |
-| Background image | Choose image · <size> of 128 KiB · Image is too large after compression (<size>). Use a smaller or simpler image. · Blur <n> px · choose the image again to change · Remove image |
+| Background image | Choose image · Replace image · PNG, JPEG or WebP · stored up to 1 MiB · <size> of 1 MiB · Image is too large after compression (<size>). Use a smaller or simpler image. · Blur <n> px · choose the image again to change · Remove image |
 | Device notice | <Device> layout is now custom. Desktop edits no longer rearrange it. · Reset to auto |
 | Device reset | Reset <Device> to the automatic layout? · Reset · Cancel |
 | New on device | New on <Device> |
@@ -1458,7 +1498,7 @@ What is translated and what is not: widget type names, variant and setting label
 | History | This session · Undo: <step> · Redo: <step> · Nothing to undo |
 | Save toast | Saved ‘<name>’ |
 | Export toast | Exported ‘<name>’ · <size> · The draft is not included. |
-| Import: drop zone | Drop a dashboard file to import · .json, up to 384 KiB |
+| Import: drop zone | Drop a dashboard file to import · .json, up to 1.5 MiB |
 | Import: panel | Import review · <n> warnings · <n> adjusted · Import as new dashboard · Cannot import · Cancel |
 | Import: safety sentence | Imported files are read as data only. Scripts, HTML and external addresses in a file are never executed or loaded. |
 | Import: toast | Imported ‘<name>’ · Edit |
@@ -1563,7 +1603,7 @@ Every item must be answered with yes.
 - [ ] The size scale changes the size of every element of the dashboard in view mode, editor and presentation (or, with the fallback of §6.3, in presentation, and the panel says so).
 - [ ] `check.mjs` passes: no quoted hex literal of this feature is in a `.ts` / `.tsx` file.
 - [ ] Colour roles, radius, shadow, spacing, typography, size scale, columns, width, alignment, section spacing and sidebar visibility can be changed and are live.
-- [ ] A background image is stored as a same-origin asset, capped at 128 KiB (data-URL length); an export file contains it; no external address can be entered.
+- [ ] A background image is stored as a same-origin asset, capped at 1 MiB (data-URL length) and placed by fit, focal point and zoom; an export file contains it with its placement; no external address can be entered.
 - [ ] The contrast check warns and never blocks.
 
 **Responsive**
@@ -1665,7 +1705,7 @@ Resolution of the engineering review of this specification. "R" = required chang
 | S1 | Hysteresis, small-laptop note | applied (§4) |
 | S2 | Themed root for the library hover preview | applied (§5.3) |
 | S3 | One tooltip rule | applied: dashboard content follows the dashboard (§6.1) |
-| S4 | Background image: pre-blur, no fixed attachment, JPEG | applied (§8.7) |
+| S4 | Background image: pre-blur, no fixed attachment, WebP or JPEG (PNG for transparency) | applied (§8.7) |
 | S5 | Mirror on rest, per user, small undo steps | applied (§11.2) |
 | S6 | Revisions instead of clock times | applied (§11.5) |
 | S7 | Revision endpoint, `BroadcastChannel` | applied (§4) |

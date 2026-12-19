@@ -220,7 +220,7 @@ All routes require a session; write routes require the CSRF header. Every route 
 | `POST /api/dashboards/:id/save` | 256 KiB | Save the document as the new saved version; `409` when `baseSavedRev` no longer matches |
 | `GET /api/dashboards/:id/versions` · `GET /api/dashboards/:id/versions/:vid` | – | Saved versions |
 | `GET/PUT /api/dashboards/prefs` | 64 KiB | Rotation and own presets |
-| `POST /api/dashboards/assets` | 192 KiB | Upload a processed background image (data URL, at most 128 KiB, 8192 px per side); quota 30 new images or 4 MiB per user and 24 h (`429`), 128 MiB in total (`507`) |
+| `POST /api/dashboards/assets` | 1 MiB + 64 KiB | Upload a processed background image (data URL, at most 1 MiB, 8192 px per side); quota 60 new images or 16 MiB per user and 24 h (`429`), 256 MiB in total (`507`) |
 | `GET /api/dashboards/assets/:hash` | – | Serve an image with the sniffed content type, `nosniff` and `Cache-Control: private, immutable` |
 
 Documents are validated on every write (`validateDoc`) and limited to 192 KiB after validation; a document that references a missing asset is rejected. Audit entries are written for save, delete, restore, import and set default; drafts are not audited.
@@ -255,9 +255,9 @@ One component, `DashboardRenderer`, renders a dashboard everywhere: editor canva
 
 ### Import security
 
-- The file (at most 384 KiB) is parsed in the browser and passed through `parseExportFile` → `migrate` → `normalizeDoc`. Every field is checked and normalised; unknown keys are dropped; prototype keys are ignored; unknown widget types are kept as placeholders.
+- The file (at most 1.5 MiB) is parsed in the browser and passed through `parseExportFile` → `migrate` → `normalizeDoc`. Every field is checked and normalised; unknown keys are dropped; prototype keys are ignored; unknown widget types are kept as placeholders.
 - All ids are regenerated and references remapped before anything is sent to the server.
 - User text is always rendered as text. Markdown is tokenised into React elements by a small hand-written parser; there is no `innerHTML` and no `dangerouslySetInnerHTML`. Links are allowed only for absolute `http:`, `https:` and `mailto:` addresses and open with `rel="noopener noreferrer"`. Chart tooltips are built as DOM nodes with `textContent`.
-- External image addresses are removed. An embedded image must be JPEG, PNG or WebP by file signature, at most 128 KiB, 8192 px per side and 16 megapixels by its header; it is decoded and re-encoded through the editor's image pipeline before it is uploaded as an asset.
+- External image addresses are removed. An embedded image must be JPEG, PNG or WebP by file signature, at most 1 MiB, 8192 px per side and 16 megapixels by its header; it is decoded and re-encoded through the editor's image pipeline (at most 3840 px) before it is uploaded as an asset. Its focal point (`focusX` / `focusY`, both or neither) and zoom are clamped like every other number.
 - Bidi-override and zero-width characters are stripped from names and single-line texts on both client and server.
 - The server validates the document again with its own validator and limits, independent of the client.

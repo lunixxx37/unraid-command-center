@@ -23,7 +23,6 @@ export const cdModel: Record<string, string> = {
   'A group inside a group was dissolved.': 'Eine Gruppe innerhalb einer Gruppe wurde aufgelöst.',
   'A group with fewer than two widgets was dissolved.': 'Eine Gruppe mit weniger als zwei Widgets wurde aufgelöst.',
   'Groups nested too deeply were removed.': 'Zu tief verschachtelte Gruppen wurden entfernt.',
-  'Removed: the background image is above the 128 KiB limit.': 'Entfernt: Das Hintergrundbild überschreitet die Grenze von 128 KiB.',
   'Removed: an external image address is not allowed.': 'Entfernt: Eine externe Bildadresse ist nicht erlaubt.',
   'Removed: the background image is not a JPEG, PNG or WebP image.': 'Entfernt: Das Hintergrundbild ist kein JPEG-, PNG- oder WebP-Bild.',
   'Removed: the background image is missing from the file.': 'Entfernt: Das Hintergrundbild fehlt in der Datei.',

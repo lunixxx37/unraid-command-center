@@ -3,14 +3,15 @@
 // dashboard.css) and the style switches (numbers face, title style) as data attributes. It provides the scoped
 // chart theme (keyed by the design revision), the value size default and the portal container for tooltips of
 // dashboard content. The container is a direct child of the root and therefore outside the zoomed sheet: Tip
-// positions itself with `position: fixed` in viewport coordinates.
+// positions itself with `position: fixed` in viewport coordinates. An image background (§8.7) is a separate
+// decorative box (.cd-bg-img: image, scrim, raster dots) behind the sheet, inside the root or the fixed layer.
 import { useCallback, useMemo, useState, type CSSProperties, type ReactNode } from 'react';
 import { TipPortalProvider } from '@/components/ui';
 import { ChartThemeProvider } from '@/lib/chartTheme';
 import { useDebounced } from '@/lib/hooks';
 import type { Design } from '../model/types';
 import { ValueSizeProvider } from '../widgets/common/values';
-import { backgroundStyle, rootVars } from './style';
+import { backgroundStyle, rootVars, type ImageLayerStyle } from './style';
 import type { RenderMode } from './types';
 import '../dashboard.css';
 
@@ -46,6 +47,20 @@ export interface ThemeRootProps {
   children?: ReactNode;
 }
 
+/**
+ * Image background (§8.7): a clipping box behind the content (z-index 0, below the sheet) holding the image, the
+ * dim scrim and the raster dots, in that order from the bottom. Decorative: aria-hidden, no pointer events.
+ */
+function BgImage({ image, dots }: { image: ImageLayerStyle; dots: CSSProperties | null }) {
+  return (
+    <div className="cd-bg-img" style={image.box} aria-hidden>
+      <div style={image.image} />
+      {image.scrim && <div style={image.scrim} />}
+      {dots && <div style={dots} />}
+    </div>
+  );
+}
+
 export function ThemeRoot({ design, revision, mode, background = true, className = '', style, rootRef, children }: ThemeRootProps) {
   const rev = useOptionalDesignRevision(design, revision);
   const [root, setRoot] = useState<HTMLDivElement | null>(null);
@@ -71,7 +86,13 @@ export function ThemeRoot({ design, revision, mode, background = true, className
       data-cd-mode={mode}
       style={rootStyle}
     >
-      {bg?.fixed && <div className="cd-bg-layer" style={bg.fixed} aria-hidden />}
+      {bg?.fixed ? (
+        <div className="cd-bg-layer" style={bg.fixed} aria-hidden>
+          {bg.image && <BgImage image={bg.image} dots={bg.dots} />}
+        </div>
+      ) : (
+        bg?.image && <BgImage image={bg.image} dots={bg.dots} />
+      )}
       <ChartThemeProvider host={root} revisionKey={rev}>
         <TipPortalProvider container={tips}>
           <ValueSizeProvider size={design.valueSize}>{children}</ValueSizeProvider>

@@ -56,15 +56,26 @@
   color: var(--cc-text-2);
   background-color: var(--cc-bg-1);
 }
-/* "Fixed while scrolling": a layer at viewport size behind the content, sticky instead of background-attachment */
+/* "Fixed while scrolling": a layer at viewport size behind the content, sticky instead of background-attachment.
+   In the editor the viewport height is scaled by the editor zoom (--cd-bg-z on the root), so the image box has the
+   proportions of the real screen next to the zoomed sheet. */
 .cd-bg-layer {
   position: sticky;
   top: 0;
-  height: 100dvh;
-  margin-bottom: -100dvh;
+  height: calc(100dvh * var(--cd-bg-z, 1));
+  margin-bottom: calc(-100dvh * var(--cd-bg-z, 1));
   z-index: 0;
   pointer-events: none;
 }
+/* Image background (§8.7): clipping box (position / inset / overflow inline) with image, scrim and dots inside.
+   Behind the sheet (z-index 1) and the tooltip container (2); fills the root (grows with the content) or, when
+   fixed, the sticky layer above. The radius follows the root so rounded sheets (editor) clip the image. */
+.cd-bg-img {
+  z-index: 0;
+  pointer-events: none;
+  border-radius: inherit;
+}
+.cd-bg-layer > .cd-bg-img { border-radius: 0; }
 .cd-sheet {
   position: relative;
   z-index: 1;

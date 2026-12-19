@@ -5,7 +5,7 @@ import { ID_RE } from '../ids';
 import { countWidgets, itemIds } from '../traverse';
 import type { DashboardDoc, GroupItem, WidgetItem } from '../types';
 import { LIMITS } from '../types';
-import { MSG, buildExport, checkImageDataUrl, exportFileName, highestSeverity, normalizeDoc, parseExportFile, type ValidationIssue } from '../validate';
+import { MSG, buildExport, checkImageDataUrl, exportFileName, highestSeverity, normalizeDoc, parseExportFile, sizeLabel, type ValidationIssue } from '../validate';
 
 const W = (n: number) => `w_${n.toString(16).padStart(24, '0')}`;
 const G = (n: number) => `g_${n.toString(16).padStart(24, '0')}`;
@@ -381,6 +381,58 @@ describe('normalizeDoc – structure', () => {
     expect(has(r.issues, MSG.imageExternal)).toBe(true);
   });
 
+  describe('image background focal point and zoom', () => {
+    const IMG = { kind: 'image', asset: 'a'.repeat(64), width: 800, height: 600, fit: 'cover', position: 'center', dim: 55, blur: 0 };
+    const norm = (extra: Record<string, unknown>) => {
+      const d = rawDoc();
+      d.design = { background: { ...IMG, ...extra } };
+      const r = normalizeDoc(d, ctx);
+      return { bg: r.doc!.design.background as Record<string, unknown>, issues: r.issues };
+    };
+
+    it('keeps old documents without the new fields unchanged (keys omitted, no issue)', () => {
+      const { bg, issues } = norm({});
+      expect(bg).toEqual(IMG);
+      expect('focusX' in bg || 'focusY' in bg || 'zoom' in bg).toBe(false);
+      expect(issues.filter((i) => i.path.startsWith('design.background'))).toEqual([]);
+    });
+
+    it('accepts a focal point (2 decimals, silently rounded) and an integer zoom', () => {
+      const { bg, issues } = norm({ focusX: 12.345, focusY: 0, zoom: 250, position: 'top-left' });
+      expect(bg).toMatchObject({ focusX: 12.35, focusY: 0, zoom: 250, position: 'top-left' });
+      expect(issues.filter((i) => i.path.startsWith('design.background'))).toEqual([]);
+    });
+
+    it('clamps out-of-range values with an adjusted message', () => {
+      const { bg, issues } = norm({ focusX: -10, focusY: 140, zoom: 1000 });
+      expect(bg).toMatchObject({ focusX: 0, focusY: 100, zoom: 400 });
+      expect(issues.some((i) => i.path === 'design.background.focusX' && i.message === MSG.number && i.severity === 'adjusted')).toBe(true);
+      expect(issues.some((i) => i.path === 'design.background.focusY' && i.message === MSG.number)).toBe(true);
+      expect(issues.some((i) => i.path === 'design.background.zoom' && i.message === MSG.number)).toBe(true);
+      expect(norm({ zoom: 10 }).bg.zoom).toBe(25);
+      const r = norm({ zoom: 99.6 });
+      expect(r.bg.zoom).toBe(100);
+      expect(has(r.issues, MSG.number, 'adjusted')).toBe(true);
+    });
+
+    it('drops both axes when only one is present or one is not finite', () => {
+      for (const extra of [{ focusX: 30 }, { focusY: 30 }, { focusX: 30, focusY: null }, { focusX: 'left', focusY: 20 }, { focusX: Number.NaN, focusY: 20 }]) {
+        const { bg, issues } = norm(extra);
+        expect('focusX' in bg || 'focusY' in bg).toBe(false);
+        expect(bg.position).toBe('center');
+        expect(has(issues, MSG.focusDropped, 'adjusted')).toBe(true);
+      }
+    });
+
+    it('drops an invalid zoom with an adjusted message', () => {
+      for (const zoom of ['200', null, Number.POSITIVE_INFINITY, {}]) {
+        const { bg, issues } = norm({ zoom });
+        expect('zoom' in bg).toBe(false);
+        expect(has(issues, MSG.value, 'adjusted')).toBe(true);
+      }
+    });
+  });
+
   it('adds a section when there is none', () => {
     const r = normalizeDoc({ ...rawDoc(), sections: [], layouts: {} }, ctx);
     expect(r.doc!.sections).toHaveLength(1);
@@ -413,8 +465,10 @@ describe('parseExportFile', () => {
   });
 
   it('rejects oversized files before parsing', () => {
-    const r = parseExportFile('{}', 500 * 1024, ctx);
-    expect(r.issues[0]).toMatchObject({ message: MSG.fileSize, args: { size: 500, max: 384 } });
+    const r = parseExportFile('{}', 2000 * 1024, ctx);
+    expect(r.issues[0]).toMatchObject({ message: MSG.fileSize, args: { size: 2000, max: 1536 } });
+    // the raised limit (1.5 MiB) lets a file with a 1 MiB image through the size check
+    expect(parseExportFile('{}', 1200 * 1024, ctx).issues[0].message).not.toBe(MSG.fileSize);
   });
 
   it('rejects files without marker and newer versions', () => {
@@ -465,8 +519,15 @@ describe('parseExportFile', () => {
 
     text = file(d, { image: { dataUrl: 'https://evil.example/a.png' } });
     expect(has(parseExportFile(text, text.length, ctx).issues, MSG.imageExternal)).toBe(true);
+    // a data URL that would have passed the old 128 KiB limit is now accepted as far as size goes
     text = file(d, { image: { dataUrl: 'data:image/png;base64,' + 'A'.repeat(140 * 1024) } });
-    expect(has(parseExportFile(text, text.length, ctx).issues, MSG.imageSize)).toBe(true);
+    expect(has(parseExportFile(text, text.length, ctx).issues, MSG.imageSize)).toBe(false);
+    text = file(d, { image: { dataUrl: 'data:image/png;base64,' + 'A'.repeat(LIMITS.imageDataUrlBytes) } });
+    const big = parseExportFile(text, text.length, ctx).issues.find((i) => i.message === MSG.imageSize);
+    expect(big).toMatchObject({ severity: 'adjusted', path: 'image', args: { max: '1 MiB' } });
+    expect(sizeLabel(LIMITS.imageDataUrlBytes)).toBe('1 MiB');
+    expect(sizeLabel(LIMITS.fileBytes)).toBe('1.5 MiB');
+    expect(sizeLabel(128 * 1024)).toBe('128 KiB');
     text = file(d);
     expect(has(parseExportFile(text, text.length, ctx).issues, MSG.imageMissing)).toBe(true);
   });

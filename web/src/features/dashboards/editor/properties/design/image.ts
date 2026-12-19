@@ -1,26 +1,34 @@
 // Background image processing in the browser (spec §8.7, CSP G10). The file is checked by its signature
-// (PNG, JPEG, WebP; SVG and everything else is refused), decoded, scaled to at most 1920 px on the long edge,
-// blurred if a blur is set (baked in with the canvas filter, never a runtime filter on a wall display) and
-// re-encoded: JPEG with the quality stepped down from 0.82 until the data URL fits 128 KiB, PNG only for images
-// with transparency. WebP is accepted as input but never produced. The result is uploaded once as a same-origin
-// asset; the dashboard stores only { asset, width, height, … }.
+// (PNG, JPEG, WebP; SVG and everything else is refused), decoded, scaled to at most 3840 px on the long edge
+// (smaller images are never enlarged), blurred if a blur is set (baked in with the canvas filter, never a runtime
+// filter on a wall display) and re-encoded within the 1 MiB data-URL limit:
+//   - opaque images: WebP when the browser can encode it, otherwise JPEG, with the quality stepped down from 0.86;
+//   - images with transparency: PNG, and when the PNG does not fit, WebP with alpha (if the browser encodes WebP).
+// Only after the lowest quality failed is the next smaller long edge tried (3840 → 3200 → … → 1280). The result is
+// uploaded once as a same-origin asset; the dashboard stores only { asset, width, height, … }.
 import { LIMITS } from '../../../model/types';
 
 export type ImageType = 'image/png' | 'image/jpeg' | 'image/webp';
+/** Formats the pipeline produces. */
+export type OutputType = 'image/jpeg' | 'image/webp' | 'image/png';
 
-/** Longest edge of the processed image (px). */
-export const MAX_EDGE = 1920;
-/** Length limit of the data URL (§2.3: 128 KiB, measured as the string length). */
+/** Longest edge of the processed image (px); smaller images keep their size. */
+export const MAX_EDGE = 3840;
+/** The baked blur is defined in px at this long edge (1920 px wide), so documents keep their look at any output size. */
+export const BLUR_REFERENCE_EDGE = 1920;
+/** Length limit of the data URL (§2.3: 1 MiB, measured as the string length). */
 export const DATA_URL_LIMIT: number = LIMITS.imageDataUrlBytes;
-/** JPEG quality steps, from 0.82 down. */
-export const JPEG_QUALITIES: readonly number[] = [0.82, 0.74, 0.66, 0.58, 0.5, 0.42, 0.35];
+/** Quality steps of the lossy formats (WebP, JPEG), from 0.86 down. */
+export const QUALITIES: readonly number[] = [0.86, 0.8, 0.74, 0.68, 0.6, 0.52, 0.44];
+/** @deprecated use QUALITIES (the steps apply to WebP and JPEG alike) */
+export const JPEG_QUALITIES: readonly number[] = QUALITIES;
 /**
- * Long-edge steps tried after the lowest quality failed. "At most 1920 px" allows smaller results; this keeps
- * photos usable that would not fit at 1920 px, before the "too large" message appears.
+ * Long-edge steps tried after the lowest quality failed. "At most 3840 px" allows smaller results; this keeps
+ * photos usable that would not fit at full size, before the "too large" message appears.
  */
-export const EDGE_STEPS: readonly number[] = [1920, 1600, 1280];
+export const EDGE_STEPS: readonly number[] = [3840, 3200, 2560, 1920, 1600, 1280];
 /** Largest accepted input file (decoding cost); far above anything that compresses into the limit. */
-export const MAX_INPUT_BYTES = 25 * 1024 * 1024;
+export const MAX_INPUT_BYTES = 40 * 1024 * 1024;
 
 export type ImageErrorCode = 'type' | 'decode' | 'too-large' | 'input-too-large' | 'canvas';
 
@@ -50,29 +58,53 @@ export function fitWithin(w: number, h: number, max: number): { w: number; h: nu
   return { w: Math.max(1, Math.round(w * s)), h: Math.max(1, Math.round(h * s)) };
 }
 
+/** One encoding of a canvas: a format and its quality (null = lossless PNG). */
+export interface EncodeStep {
+  type: OutputType;
+  quality: number | null;
+}
+
 export interface EncodeAttempt {
   edge: number;
+  type: OutputType;
   quality: number | null;
   dataUrl: string;
 }
 
 /**
- * The encoding loop, independent of the canvas: tries every edge step, and per edge every JPEG quality (or PNG
- * once), and returns the first data URL within the limit. Throws ImageError('too-large', smallest size).
+ * Encodings tried per edge, in order. Opaque images: the lossy format (WebP when the browser encodes it, else
+ * JPEG) with every quality step. Images with transparency: PNG once, then WebP with alpha when available.
  */
-export function encodeWithinLimit(encode: (edge: number, quality: number | null) => string, opts: { png: boolean; limit?: number; edges?: readonly number[]; qualities?: readonly number[] }): EncodeAttempt {
+export function encodeSteps(opts: { alpha: boolean; webp: boolean; qualities?: readonly number[] }): EncodeStep[] {
+  const qualities = opts.qualities ?? QUALITIES;
+  if (opts.alpha) return [{ type: 'image/png', quality: null }, ...(opts.webp ? qualities.map((q) => ({ type: 'image/webp' as const, quality: q })) : [])];
+  const type: OutputType = opts.webp ? 'image/webp' : 'image/jpeg';
+  return qualities.map((q) => ({ type, quality: q }));
+}
+
+/**
+ * The encoding loop, independent of the canvas: tries every edge step, and per edge every encoding step, and
+ * returns the first data URL within the limit. A data URL of another type than requested (a browser that does not
+ * encode it falls back to PNG) is skipped. Throws ImageError('too-large', smallest size).
+ */
+export function encodeWithinLimit(encode: (edge: number, step: EncodeStep) => string, opts: { steps: readonly EncodeStep[]; limit?: number; edges?: readonly number[] }): EncodeAttempt {
   const limit = opts.limit ?? DATA_URL_LIMIT;
   const edges = opts.edges ?? EDGE_STEPS;
-  const qualities = opts.png ? [null] : (opts.qualities ?? JPEG_QUALITIES);
   let smallest = Infinity;
   for (const edge of edges) {
-    for (const q of qualities) {
-      const dataUrl = encode(edge, q);
-      if (dataUrl.length <= limit) return { edge, quality: q, dataUrl };
+    for (const step of opts.steps) {
+      const dataUrl = encode(edge, step);
+      if (typeof dataUrl !== 'string' || !dataUrl.startsWith(`data:${step.type}`)) continue;
+      if (dataUrl.length <= limit) return { edge, type: step.type, quality: step.quality, dataUrl };
       smallest = Math.min(smallest, dataUrl.length);
     }
   }
   throw new ImageError('too-large', Number.isFinite(smallest) ? smallest : undefined);
+}
+
+/** Blur radius (px) at an output long edge, for a blur defined at BLUR_REFERENCE_EDGE. */
+export function scaledBlur(blur: number, longEdge: number): number {
+  return Math.max(0, blur) * (longEdge / BLUR_REFERENCE_EDGE);
 }
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -99,7 +131,7 @@ export interface ProcessedImage {
   dataUrl: string;
   width: number;
   height: number;
-  type: 'image/jpeg' | 'image/png';
+  type: OutputType;
   /** data-URL length (what the limit measures) */
   size: number;
   stats: ImageStats | null;
@@ -196,9 +228,29 @@ export function imageStats(src: CanvasImageSource, w: number, h: number): ImageS
   return { dark: at(0.1), light: at(0.9) };
 }
 
+let webpSupport: boolean | null = null;
+
+/** True when the browser's canvas encodes WebP (checked once with a 1 × 1 canvas). */
+export function canEncodeWebP(): boolean {
+  if (webpSupport !== null) return webpSupport;
+  try {
+    const url = canvas(1, 1).toDataURL('image/webp', 0.8);
+    webpSupport = typeof url === 'string' && url.startsWith('data:image/webp');
+  } catch {
+    webpSupport = false;
+  }
+  return webpSupport;
+}
+
+/** Forget the cached WebP check (tests). */
+export function resetEncoderSupport(): void {
+  webpSupport = null;
+}
+
 /**
- * Process a decoded image with a baked blur (px at 1920 px width). PNG output only when the image has
- * transparency; otherwise JPEG with stepped quality. Throws ImageError('too-large', size) above the limit.
+ * Process a decoded image with a baked blur (px at 1920 px width; the radius is scaled with the output size).
+ * Opaque images become WebP (or JPEG without WebP support) with stepped quality; images with transparency PNG, or
+ * WebP with alpha when the PNG is too large. Throws ImageError('too-large', size) above the limit.
  */
 export function processImage(img: DecodedImage, blur: number): ProcessedImage {
   if (!img.width || !img.height) throw new ImageError('decode');
@@ -206,16 +258,23 @@ export function processImage(img: DecodedImage, blur: number): ProcessedImage {
   const at = (edge: number) => {
     let c = cache.get(edge);
     if (!c) {
+      // one large canvas at a time (a 3840 px canvas holds about 33 MB of pixels)
+      for (const old of cache.values()) old.width = 0;
+      cache.clear();
       const s = fitWithin(img.width, img.height, edge);
-      c = render(img, s.w, s.h, blur * (Math.max(s.w, s.h) / MAX_EDGE));
+      c = render(img, s.w, s.h, scaledBlur(blur, Math.max(s.w, s.h)));
       cache.set(edge, c);
     }
     return c;
   };
-  const png = img.type !== 'image/jpeg' && hasTransparency(at(EDGE_STEPS[0]));
-  const r = encodeWithinLimit((edge, q) => (png ? at(edge).toDataURL('image/png') : at(edge).toDataURL('image/jpeg', q ?? 0.82)), { png });
+  // edges at or above the image size all give the original size: try that size once
+  const full = Math.max(img.width, img.height);
+  const edges = EDGE_STEPS.filter((e, i) => i === 0 || e < full);
+  const alpha = img.type !== 'image/jpeg' && hasTransparency(at(edges[0]));
+  const steps = encodeSteps({ alpha, webp: canEncodeWebP() });
+  const r = encodeWithinLimit((edge, step) => (step.quality === null ? at(edge).toDataURL(step.type) : at(edge).toDataURL(step.type, step.quality)), { steps, edges });
   const c = at(r.edge);
-  return { dataUrl: r.dataUrl, width: c.width, height: c.height, type: png ? 'image/png' : 'image/jpeg', size: r.dataUrl.length, stats: imageStats(c, c.width, c.height) };
+  return { dataUrl: r.dataUrl, width: c.width, height: c.height, type: r.type, size: r.dataUrl.length, stats: imageStats(c, c.width, c.height) };
 }
 
 /** Stats of an already stored image (same origin, so the canvas is not tainted). */

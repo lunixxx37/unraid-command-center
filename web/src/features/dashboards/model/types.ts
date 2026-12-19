@@ -122,6 +122,18 @@ export type Background =
       fit: 'cover' | 'contain' | 'tile';
       /** anchor in a 3×3 grid, e.g. 'center', 'top-left' */
       position: 'top-left' | 'top' | 'top-right' | 'left' | 'center' | 'right' | 'bottom-left' | 'bottom' | 'bottom-right';
+      /**
+       * Free focal point in % of the image (0 = left/top, 100 = right/bottom), set by dragging the image or by
+       * the X/Y fields. When both are present they override `position` (which stays the nearest 3×3 anchor for
+       * older readers). The focal point is also the origin of `zoom`. Optional; the schema stays v1.
+       */
+      focusX?: number;
+      focusY?: number;
+      /**
+       * Integer %, stored range 25–400, default 100: scales the fitted image (cover / contain) around the focal
+       * point, or the tile size (tile). Cover never goes below 100 when rendered (no gaps).
+       */
+      zoom?: number;
       /** 0–90 % scrim in the background colour */
       dim: number;
       /** px baked into the image (informational) */
@@ -229,8 +241,10 @@ export const LIMITS = {
   widgetsNotice: 40,
   sectionsPerDashboard: 12,
   docBytes: 192 * 1024,
-  imageDataUrlBytes: 128 * 1024,
-  fileBytes: 384 * 1024,
+  /** length of the processed background image data URL (≈ 768 KiB of image bytes) */
+  imageDataUrlBytes: 1024 * 1024,
+  /** export file: document plus the embedded image data URL */
+  fileBytes: 1536 * 1024,
   versionsKept: 10,
   nameChars: 80,
   titleChars: 120,

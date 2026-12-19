@@ -50,4 +50,14 @@ describe('dashboard.css', () => {
     // the light block overrides some aliases with its own expressions
     for (const k of ALIAS_TOKENS) if (light[k]) expect(ownLight[k], `light ${k}`).toBe(light[k]);
   });
+
+  it('keeps the image background box behind the sheet and out of pointer handling (§8.7)', async () => {
+    const css = (await dashboardCss()).replace(/\/\*[\s\S]*?\*\//g, '');
+    const rule = (sel: string) => new RegExp(`(?:^|\\})\\s*${sel.replace(/[.]/g, '\\.')}\\s*\\{([^}]*)\\}`).exec(css)?.[1] ?? '';
+    expect(rule('.cd-bg-img')).toMatch(/z-index:\s*0/);
+    expect(rule('.cd-bg-img')).toMatch(/pointer-events:\s*none/);
+    expect(rule('.cd-bg-img')).toMatch(/border-radius:\s*inherit/);
+    expect(rule('.cd-sheet')).toMatch(/z-index:\s*1/);
+    expect(rule('.cd-root')).toMatch(/position:\s*relative/);
+  });
 });

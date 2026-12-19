@@ -8,7 +8,7 @@ import { effectiveLayout } from '../layout/derive';
 import { normalizeColor, resolveColorValue } from '../model/color';
 import type { DashboardDoc, Design, ItemId, WidgetItem } from '../model/types';
 import { registryLookup } from '../render/context';
-import { assetUrl } from '../render/style';
+import { assetUrl, imageFocus, imageLayerStyle, type ImageBg } from '../render/style';
 import { getWidgetType } from '../widgets/registry';
 
 export type BlueprintSize = 'card' | 'template' | 'mini';
@@ -146,6 +146,21 @@ function blueprintVars(design: Design): CSSProperties {
 
 const pct = (n: number) => `${Math.round(n * 10000) / 100}%`;
 
+/**
+ * Image layer of the thumbnail: the renderer's own image style (focal point, cover / contain zoom), so the miniature
+ * shows the same crop. A tile at natural pixel size would be far too large in a thumbnail, so tile is drawn as a
+ * cover crop around the focal point. Null for an invalid asset.
+ */
+function thumbImageStyle(bg: ImageBg): CSSProperties | null {
+  if (bg.fit === 'tile') {
+    const url = assetUrl(bg.asset);
+    if (!url) return null;
+    const { x, y } = imageFocus(bg);
+    return { backgroundImage: `url("${url}")`, backgroundPosition: `${x}% ${y}%` };
+  }
+  return imageLayerStyle(bg)?.image ?? null;
+}
+
 export interface BlueprintProps {
   doc: DashboardDoc;
   /** widget ids whose data source is unavailable on this server (drawn hatched) */
@@ -159,7 +174,7 @@ export const Blueprint = memo(function Blueprint({ doc, unavailable, size = 'car
   const { blocks, rows, cols } = useMemo(() => layoutBlocks(doc, unavailable), [doc, unavailable]);
   const vars = useMemo(() => blueprintVars(doc.design), [doc.design]);
   const bg = doc.design.background;
-  const image = bg.kind === 'image' ? assetUrl(bg.asset) : null;
+  const image = bg.kind === 'image' ? thumbImageStyle(bg) : null;
   const dim = bg.kind === 'image' ? Math.min(90, Math.max(0, Number(bg.dim) || 0)) / 100 : 0;
   // natural proportions while the content fits the 16 : 9 box; taller dashboards are compressed vertically
   const denom = Math.max(rows, NATURAL_ROWS);
@@ -167,7 +182,7 @@ export const Blueprint = memo(function Blueprint({ doc, unavailable, size = 'car
     <div className={`cd-bp ${className}`} data-size={size} style={vars} aria-hidden>
       {image && (
         <>
-          <div className="cd-bp-img" style={{ backgroundImage: `url("${image}")` }} />
+          <div className="cd-bp-img" style={image} />
           <div className="cd-bp-dim" style={{ opacity: dim }} />
         </>
       )}

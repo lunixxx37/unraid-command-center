@@ -41,8 +41,8 @@ Start with **Settings › Data sources**: it lists every source with its state, 
 | The wall display shows the sign-in page | The session expired. Sign in once with "Keep me signed in"; the presentation URL resumes after sign-in. |
 | View mode shows an older layout than the editor | View mode and wall displays show the **saved** version. Press **Save** in the editor; open displays pick up the new version within 30 seconds. |
 | Widget stays on a skeleton or shows "checking" | The source list or the first data of the widget has not arrived yet. If it persists, check *Settings › Data sources*. |
-| Import shows "Cannot import" | The review lists the reason per item (not a dashboard export, newer format version, file over 384 KiB, document over 192 KiB, more than 60 widgets). Warnings and adjustments do not block the import. |
-| Background image is rejected | Only JPEG, PNG and WebP are accepted, up to 128 KiB after processing and 8192 px per side. Use a smaller or simpler image. Too many uploads within 24 hours are refused for a while. |
+| Import shows "Cannot import" | The review lists the reason per item (not a dashboard export, newer format version, file over 1.5 MiB, document over 192 KiB, more than 60 widgets). Warnings and adjustments do not block the import. |
+| Background image is rejected | Only JPEG, PNG and WebP files up to 40 MiB are accepted. The editor scales the image to at most 3840 px and compresses it; it must fit 1 MiB after processing. If it does not, use a smaller or simpler image. More than 60 new images or 16 MiB per user within 24 hours are refused for a while. |
 
 ## Notifications
 

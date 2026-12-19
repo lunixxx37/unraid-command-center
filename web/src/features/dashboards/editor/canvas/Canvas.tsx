@@ -34,6 +34,7 @@ import { anchoredScroll, clamp, deviceSheetWidth, fitZoom, gridMetrics, marqueeH
 import { buildIndex, hiddenCount, hiddenTopLevel, itemAccessibleName, nothingVisible, type IndexEntry } from './items';
 import { cancelGrab, focusCanvas, focusCanvasItem, noteFocusedItem, openSelectionMenu, rovingItem, scrollItemIntoView } from './keyboard';
 import { CanvasMeasure } from './measure';
+import { BackgroundPositioner } from './BackgroundPositioner';
 import { Ruler } from './Ruler';
 import { addWidgetInNewSection } from './SectionChrome';
 import { announce, setCanvasItemEl, setCanvasStageEl, useCanvasView, type CanvasOp } from './view';
@@ -983,6 +984,7 @@ export function Canvas(props: CanvasProps) {
               emptyState={emptyState}
               className="cdc-sheet"
             />
+            <BackgroundPositioner deviceRef={deviceRef} />
           </div>
           {showChrome && (
             <ChromeLayer

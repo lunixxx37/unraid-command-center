@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { lookup } from '../../__tests__/fixtures';
 import { newDoc, newWidget } from '../../model/defaults';
 import type { DashboardDoc } from '../../model/types';
-import { COALESCE_MS, HISTORY_LIMIT, deepEqual, emptyHistory, record, redo, redoName, undo, undoName, type HistoryState } from '../history';
+import { COALESCE_MS, GESTURE_MARK, HISTORY_LIMIT, deepEqual, emptyHistory, record, redo, redoName, undo, undoName, type HistoryState } from '../history';
 import { moveBy, updateDesign } from '../ops';
 
 function base(): { doc: DashboardDoc; id: string } {
@@ -75,6 +75,19 @@ describe('history', () => {
     h = record(h, { doc, selection: [] }, 'C', { now: 1700 });
     h = record(h, { doc, selection: [] }, 'C', { now: 1750 });
     expect(h.past).toHaveLength(5);
+  });
+
+  it('coalesces one pointer gesture regardless of pauses, but not two gestures', () => {
+    const { doc } = base();
+    const g1 = `bg:focus:1${GESTURE_MARK}`;
+    let h = record(emptyHistory(), { doc, selection: [] }, 'Move', { coalesceKey: g1, now: 1000 });
+    // the pointer rests for 2 s mid-drag, then moves on
+    h = record(h, { doc, selection: [] }, 'Move', { coalesceKey: g1, now: 3000 });
+    h = record(h, { doc, selection: [] }, 'Move', { coalesceKey: g1, now: 9000 });
+    expect(h.past).toHaveLength(1);
+    // the next drag has a fresh key: a new step even right away
+    h = record(h, { doc, selection: [] }, 'Move', { coalesceKey: `bg:focus:2${GESTURE_MARK}`, now: 9010 });
+    expect(h.past).toHaveLength(2);
   });
 
   it('undo breaks coalescing', () => {
