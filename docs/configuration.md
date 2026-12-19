@@ -67,3 +67,21 @@ Secrets (Discord webhook, Telegram token, SMTP password) are entered in the UI o
 | Data sources | State of every source with reason and technical detail |
 
 Alert rules and notification channels are configured under **Alerts › Rules** and **Alerts › Channels**.
+
+## Custom Dashboard
+
+Custom Dashboards need no environment variables. Everything is configured in the editor and stored per user in the database (`CC_DATA_DIR`): dashboards, drafts, the last 10 saved versions, background images, the presentation rotation and your own theme presets. See [custom-dashboard.md](custom-dashboard.md).
+
+URL parameters for bookmarks and wall displays:
+
+| Parameter | Example | Effect |
+|---|---|---|
+| `d` | `/dashboards?d=<id>` | Open a specific dashboard (the id is shown in the address bar) |
+| `mode=edit` | `/dashboards?d=<id>&mode=edit` | Open the editor |
+| `present=1` | `/dashboards?d=<id>&present=1` | Presentation mode (inside the window when opened from a URL) |
+| `rotate=1` | `…&present=1&rotate=1` | Start the stored rotation |
+| `range` | `…&range=6h` | Override the dashboard's default time range (`1h`, `6h`, `24h`, `7d`, `30d`) |
+| `view=all` | `/dashboards?view=all` | Management screen |
+| `kiosk=1` | `/dashboards?kiosk=1` | Redirects to presentation of the addressed or the default dashboard |
+
+The session lifetime (`CC_SESSION_DAYS`, and 30 days with "Keep me signed in") decides how long an unattended wall display stays signed in.

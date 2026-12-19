@@ -28,6 +28,22 @@ Start with **Settings › Data sources**: it lists every source with its state, 
 | Service shown as down although it works | Service checks connect from `cc-app` to the published port. Containers on a macvlan/ipvlan network (`br0`) are checked on their own IP; this needs Unraid's *Host access to custom networks*. |
 | Too many container log lines | Lower the rate limit or exclude chatty containers in *Settings › Container logs*. |
 
+## Custom Dashboard
+
+| Symptom | Cause and fix |
+|---|---|
+| Bar "‘…’ was saved elsewhere" and save state "Changed elsewhere" | The dashboard was saved in another tab or on another device while you were editing. Choose **Keep my draft** (your next save replaces the other version), **Load the saved version** (your draft is discarded; undoable) or **Save mine as a copy**. Save is paused until you choose. |
+| Bar "A draft from this browser differs from the stored one" | This browser kept a draft locally (for example offline) while another browser stored a different draft on the server. Choose **Use this draft** or **Use stored draft**. To avoid it, edit one dashboard in one place at a time. |
+| Save state "Offline – kept locally" | The server could not be reached. The draft is kept in this browser and retried automatically; click the save state to retry now. Do not clear the browser's site data before it shows "Unsaved changes" or "Saved" again. |
+| Save state "Could not save" | The server rejected the request. Click the save state for the reason (for example a limit such as 60 widgets or 192 KiB per dashboard). |
+| Presentation started from a URL or bookmark is not fullscreen | Browsers allow fullscreen only after a click or key press. A presentation opened from a URL runs chrome-free inside the window; use **Enter fullscreen** in the control pill, or start the browser in its kiosk or fullscreen mode (for example `chromium --kiosk "<url>"`). |
+| "The browser can keep the display awake only over HTTPS" | The Screen Wake Lock API needs a secure origin. Serve the Command Center through an HTTPS reverse proxy on your LAN, or disable sleep on the display or in the operating system. |
+| The wall display shows the sign-in page | The session expired. Sign in once with "Keep me signed in"; the presentation URL resumes after sign-in. |
+| View mode shows an older layout than the editor | View mode and wall displays show the **saved** version. Press **Save** in the editor; open displays pick up the new version within 30 seconds. |
+| Widget stays on a skeleton or shows "checking" | The source list or the first data of the widget has not arrived yet. If it persists, check *Settings › Data sources*. |
+| Import shows "Cannot import" | The review lists the reason per item (not a dashboard export, newer format version, file over 384 KiB, document over 192 KiB, more than 60 widgets). Warnings and adjustments do not block the import. |
+| Background image is rejected | Only JPEG, PNG and WebP are accepted, up to 128 KiB after processing and 8192 px per side. Use a smaller or simpler image. Too many uploads within 24 hours are refused for a while. |
+
 ## Notifications
 
 | Symptom | Cause and fix |

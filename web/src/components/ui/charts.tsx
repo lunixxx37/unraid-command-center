@@ -1,7 +1,7 @@
 // ECharts base and time-series wrapper (DESIGN §6.5, §9.3).
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import * as echarts from 'echarts/core';
-import { LineChart, BarChart, HeatmapChart, ScatterChart, EffectScatterChart, LinesChart, MapChart } from 'echarts/charts';
+import { LineChart, BarChart, HeatmapChart, ScatterChart, EffectScatterChart, LinesChart, MapChart, PieChart } from 'echarts/charts';
 import { GridComponent, TooltipComponent, DataZoomComponent, MarkLineComponent, MarkAreaComponent, VisualMapComponent, GeoComponent, AxisPointerComponent } from 'echarts/components';
 import { CanvasRenderer } from 'echarts/renderers';
 import { LegacyGridContainLabel } from 'echarts/features';
@@ -11,7 +11,8 @@ import { hexA } from './Sparkline';
 import * as f from '@/lib/format';
 import { t as tr } from '@/i18n';
 
-echarts.use([LineChart, BarChart, HeatmapChart, ScatterChart, EffectScatterChart, LinesChart, MapChart, GridComponent, TooltipComponent, DataZoomComponent, MarkLineComponent, MarkAreaComponent, VisualMapComponent, GeoComponent, AxisPointerComponent, CanvasRenderer, LegacyGridContainLabel]);
+// PieChart: donut variant of Custom Dashboard widgets (spec §16.1); gauges use the existing Ring, so no GaugeChart.
+echarts.use([LineChart, BarChart, HeatmapChart, ScatterChart, EffectScatterChart, LinesChart, MapChart, PieChart, GridComponent, TooltipComponent, DataZoomComponent, MarkLineComponent, MarkAreaComponent, VisualMapComponent, GeoComponent, AxisPointerComponent, CanvasRenderer, LegacyGridContainLabel]);
 export { echarts };
 
 /** One ECharts instance per element, created once; ResizeObserver (100 ms debounce); paused while hidden. */
@@ -83,10 +84,14 @@ export function hatchPattern(col: string): HTMLCanvasElement {
   return c;
 }
 
+/**
+ * Series colour: a series number 1–10, a CSS variable ('var(--cc-…)') or a concrete colour; default by index.
+ * Variables resolve against the host of the given theme (the app root or a scoped ChartThemeProvider, §6.2).
+ */
 export function seriesColor(t: ChartTheme, c: number | string | undefined, i: number): string {
   if (typeof c === 'number') return t.series[c - 1];
   if (typeof c === 'string') {
-    if (c.startsWith('var(')) return getComputedStyle(document.documentElement).getPropertyValue(c.slice(4, -1)).trim();
+    if (c.startsWith('var(')) return t.resolveVar(c.slice(4, -1).trim());
     return c;
   }
   return t.series[i % 10];
@@ -211,20 +216,37 @@ export function TimeSeries({ series, windowMs = 3600e3, xMin, xMax, live, interv
         padding: [8, 10],
         extraCssText: `border-radius:7px;box-shadow:0 12px 32px -8px rgb(0 0 0 / .7), 0 0 0 1px ${t.line2};`,
         axisPointer: { type: 'line', lineStyle: { color: t.line3, width: 1 }, animation: false },
+        // DOM nodes with textContent, never an HTML string: series names carry container and VM names (SEC-5)
         formatter: (ps: any[]) => {
           if (!ps.length) return '';
           const ts = ps[0].axisValue;
-          const head = span <= 86400e3 ? `${f.dateShort(ts)} · ${f.time(ts)}` : f.dateTime(ts);
+          const el = (tag: string, cls?: string, text?: string) => {
+            const n = document.createElement(tag);
+            if (cls) n.className = cls;
+            if (text !== undefined) n.textContent = text;
+            return n;
+          };
+          const root = el('div', 'cc-ctip');
+          root.appendChild(el('div', 'cc-ctip-h', span <= 86400e3 ? `${f.dateShort(ts)} · ${f.time(ts)}` : f.dateTime(ts)));
           const gap = gaps.find(([a, b]) => ts > a && ts < b);
-          const rows = ps
-            .map((p) => {
-              const v = Array.isArray(p.value) ? p.value[1] : p.value;
-              const s = series.find((x) => x.key === p.seriesId);
-              const val = v === null || v === undefined ? '–' : format(s?.negative ? Math.abs(v) : v);
-              return `<div class="cc-ctip-r"><i style="background:${p.color}"></i><span>${p.seriesName}</span><b>${val}</b></div>`;
-            })
-            .join('');
-          return `<div class="cc-ctip"><div class="cc-ctip-h">${head}</div>${gap ? `<div class="cc-ctip-r"><span>${tr('No data {from}–{to}', { from: f.timeShort(gap[0]), to: f.timeShort(gap[1]) })}</span></div>` : rows}</div>`;
+          if (gap) {
+            const r = el('div', 'cc-ctip-r');
+            r.appendChild(el('span', undefined, tr('No data {from}–{to}', { from: f.timeShort(gap[0]), to: f.timeShort(gap[1]) })));
+            root.appendChild(r);
+            return root;
+          }
+          for (const p of ps) {
+            const v = Array.isArray(p.value) ? p.value[1] : p.value;
+            const s = series.find((x) => x.key === p.seriesId);
+            const r = el('div', 'cc-ctip-r');
+            const sw = el('i');
+            if (typeof p.color === 'string') sw.style.background = p.color;
+            r.appendChild(sw);
+            r.appendChild(el('span', undefined, String(p.seriesName ?? '')));
+            r.appendChild(el('b', undefined, v === null || v === undefined ? '–' : format(s?.negative ? Math.abs(v) : v)));
+            root.appendChild(r);
+          }
+          return root;
         },
       },
       xAxis: {

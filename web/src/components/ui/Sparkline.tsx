@@ -1,19 +1,50 @@
 // Sparkline drawn on its own canvas (DESIGN §6.4); all instances share one rAF loop.
 // New values shift the curve smoothly to the left within the polling interval.
+// The loop runs only while something has to be drawn (PERF-4): an instance asks for frames while it is dirty
+// (new data, size, theme, visibility) or inside its slide window; afterwards the loop stops until the next change.
 import { useEffect, useRef } from 'react';
-import { chartTheme } from '@/lib/chartTheme';
+import { useChartTheme } from '@/lib/chartTheme';
 import { reducedMotion } from '@/lib/prefs';
 
-interface Inst { draw: (now: number) => void; visible: boolean }
+interface Inst {
+  draw: (now: number) => void;
+  visible: boolean;
+  /** something changed since the last draw */
+  dirty: boolean;
+  /** the last draw was not the end of the slide animation */
+  sliding: boolean;
+}
 const instances = new Set<Inst>();
 let rafId: number | null = null;
+const needs = (i: Inst) => i.visible && (i.dirty || i.sliding);
 function loop(now: number) {
-  if (!document.hidden) for (const i of instances) if (i.visible) i.draw(now);
-  rafId = instances.size ? requestAnimationFrame(loop) : null;
+  rafId = null;
+  if (typeof document !== 'undefined' && document.hidden) return;
+  let more = false;
+  for (const i of instances) {
+    if (!needs(i)) continue;
+    i.dirty = false;
+    i.draw(now);
+    if (needs(i)) more = true;
+  }
+  if (more) rafId = requestAnimationFrame(loop);
 }
+function wake() {
+  if (rafId === null && instances.size) rafId = requestAnimationFrame(loop);
+}
+function invalidate(i: Inst) {
+  i.dirty = true;
+  wake();
+}
+if (typeof document !== 'undefined')
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) return;
+    for (const i of instances) i.dirty = true;
+    wake();
+  });
 function register(i: Inst) {
   instances.add(i);
-  if (rafId === null) rafId = requestAnimationFrame(loop);
+  invalidate(i);
   return () => instances.delete(i);
 }
 
@@ -33,28 +64,51 @@ export interface SparklineProps {
 
 export function Sparkline({ data, color = 1, height = 2.75, percent, max, live = true, intervalMs = 2000, points = 60, className = '', ariaLabel }: SparklineProps) {
   const canvas = useRef<HTMLCanvasElement>(null);
+  // scoped chart theme (§6.2): read through a ref so a theme change needs no re-registration
+  const theme = useChartTheme();
+  const themeRef = useRef(theme);
+  themeRef.current = theme;
   const state = useRef({ data, changedAt: performance.now(), prevLen: data.length });
   if (state.current.data !== data) {
     state.current = { data, changedAt: performance.now(), prevLen: state.current.data.length };
   }
+  const instRef = useRef<Inst | null>(null);
+  /** resolved var() colour, read once per theme change instead of once per frame */
+  const colCache = useRef<string | null>(null);
+  // new data: draw (and slide) again
+  useEffect(() => {
+    if (instRef.current) invalidate(instRef.current);
+  }, [data]);
+  // theme change: resolve the colour again and redraw
+  useEffect(() => {
+    colCache.current = null;
+    if (instRef.current) invalidate(instRef.current);
+  }, [theme]);
   useEffect(() => {
     const c = canvas.current!;
     let w = 0, h = 0, dpr = 1;
+    colCache.current = null;
     const ro = new ResizeObserver(() => {
       dpr = window.devicePixelRatio || 1;
       w = c.clientWidth;
       h = c.clientHeight;
       c.width = Math.round(w * dpr);
       c.height = Math.round(h * dpr);
+      invalidate(inst);
     });
     ro.observe(c);
     const inst: Inst = {
       visible: true,
+      dirty: true,
+      sliding: false,
       draw: (now) => {
+        inst.sliding = false;
         if (!w || !h) return;
         const ctx = c.getContext('2d')!;
-        const t = chartTheme();
-        const col = typeof color === 'number' ? t.series[color - 1] : color.startsWith('var(') ? getComputedStyle(c).getPropertyValue(color.slice(4, -1)).trim() : color;
+        const t = themeRef.current;
+        if (colCache.current === null)
+          colCache.current = typeof color === 'number' ? t.series[color - 1] : color.startsWith('var(') ? getComputedStyle(c).getPropertyValue(color.slice(4, -1)).trim() : color;
+        const col = colCache.current;
         const d = state.current.data.slice(-points);
         ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
         ctx.clearRect(0, 0, w, h);
@@ -72,6 +126,8 @@ export function Sparkline({ data, color = 1, height = 2.75, percent, max, live =
         // sliding offset: from one point width to 0 within the interval
         const k = live && !reducedMotion() ? Math.min(1, (now - state.current.changedAt) / intervalMs) : 1;
         const offset = d.length >= points ? step * (1 - k) : 0;
+        // keep asking for frames until the slide has arrived
+        inst.sliding = offset > 0;
         const x0 = w - (d.length - 1) * step + offset;
         const y = (v: number) => h - 2 - ((v - lo) / (hi - lo || 1)) * (h - 4);
         ctx.lineWidth = 1.25;
@@ -110,11 +166,16 @@ export function Sparkline({ data, color = 1, height = 2.75, percent, max, live =
         }
       },
     };
-    const io = new IntersectionObserver(([e]) => (inst.visible = e.isIntersecting));
+    const io = new IntersectionObserver(([e]) => {
+      inst.visible = e.isIntersecting;
+      if (inst.visible) invalidate(inst);
+    });
     io.observe(c);
+    instRef.current = inst;
     const un = register(inst);
     return () => {
       un();
+      if (instRef.current === inst) instRef.current = null;
       ro.disconnect();
       io.disconnect();
     };

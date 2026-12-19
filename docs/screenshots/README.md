@@ -37,5 +37,7 @@ Blur with a solid or pixelated overlay; do not rely on low resolution.
 | `security.png` | Security | state and checklist (mask IPs) |
 | `alerts.png` | Alerts › Rules | rule editor |
 | `settings.png` | Settings › Data sources | source overview |
+| `custom-dashboard-editor.png` | Custom Dashboard › editor | library, canvas with live widgets and properties panel (not captured yet) |
+| `custom-dashboard-presentation.png` | Custom Dashboard › presentation | a template in presentation mode with the control pill (not captured yet) |
 
 Save as PNG, optimise (e.g. `oxipng -o 4`), and keep each file below 500 KB.

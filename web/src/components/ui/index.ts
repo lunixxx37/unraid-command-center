@@ -10,3 +10,16 @@ export * from './meters';
 export * from './charts';
 export * from './DataTable';
 export * from './PageHeader';
+// Custom Dashboard editor primitives (custom-dashboard spec §5.6.2, §16.3)
+export * from './Popover';
+export * from './Menu';
+export * from './Select';
+export * from './FontSelect';
+export * from './Slider';
+export * from './Stepper';
+export * from './ColorField';
+export * from './IconPicker';
+export * from './iconset';
+export * from './SpacingControl';
+export * from './ThresholdPair';
+export * from './PropSection';

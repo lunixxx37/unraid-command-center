@@ -51,6 +51,8 @@ export interface WorldMapProps {
   children?: ReactNode;
   className?: string;
   ariaLabel?: string;
+  /** Text labels next to the largest clusters (default true); false hides them at every zoom level */
+  labels?: boolean;
 }
 
 interface Cluster { key: string; kind: PointKind; approx: boolean; lat: number; lon: number; n: number; members: MapPoint[]; px: [number, number]; offset?: boolean }
@@ -116,14 +118,14 @@ function tooltipHtml(c: Cluster, hostNet: string[]): string {
   return `<div class="cc-ctip" style="max-width:18.75rem;white-space:normal"><div class="cc-ctip-h" style="font-family:var(--cc-font-sans);color:var(--cc-text-2)">${head}</div><div style="color:var(--cc-text-1);margin-bottom:0.25rem">${placeLines}</div>${rows.map(([k, v]) => `<div class="cc-ctip-r"><span>${k}</span><b>${v}</b></div>`).join('')}${oper}${vpn}${foot}</div>`;
 }
 
-export function WorldMap({ points, server, tunnel, tunnelTile = true, loops, flights, highlightOwner, hostNet = [], maxLinesIn = 40, maxLinesOut = 25, maxMarkersOut = 150, onPointClick, children, className = '', ariaLabel }: WorldMapProps) {
+export function WorldMap({ points, server, tunnel, tunnelTile = true, loops, flights, highlightOwner, hostNet = [], maxLinesIn = 40, maxLinesOut = 25, maxMarkersOut = 150, onPointClick, children, className = '', ariaLabel, labels = true }: WorldMapProps) {
   const theme = useChartTheme();
   const locale = useLocale();
   const el = useRef<HTMLDivElement>(null);
   const chart = useRef<echarts.ECharts | null>(null);
   const view = useRef<{ zoom: number; center: [number, number] | undefined }>({ zoom: 1, center: undefined });
-  const props = useRef({ points, server, loops, highlightOwner, hostNet, maxLinesIn, maxLinesOut, maxMarkersOut, onPointClick, theme });
-  props.current = { points, server, loops, highlightOwner, hostNet, maxLinesIn, maxLinesOut, maxMarkersOut, onPointClick, theme };
+  const props = useRef({ points, server, loops, highlightOwner, hostNet, maxLinesIn, maxLinesOut, maxMarkersOut, onPointClick, theme, labels });
+  props.current = { points, server, loops, highlightOwner, hostNet, maxLinesIn, maxLinesOut, maxMarkersOut, onPointClick, theme, labels };
   const clusters = useRef<Cluster[]>([]);
   const active = useRef(new Map<string, { f: MapFlight; period: number; until: number }>());
   const seen = useRef(new Set<string>());
@@ -176,7 +178,7 @@ export function WorldMap({ points, server, tunnel, tunnelTile = true, loops, fli
     const inSize = (n: number) => Math.min(28, 2 * (2.2 + 0.75 * Math.sqrt(n))) * s;
     const outSize = (n: number) => Math.min(30, 5 + 1.5 * Math.sqrt(n)) * s * 1.15;
     const labelOf = (x: Cluster) => ({
-      show: showAllLabels || labelled.has(x.key),
+      show: p.labels !== false && (showAllLabels || labelled.has(x.key)),
       formatter: `{a|${(x.members.length > 1 ? t('{n} locations', { n: x.members.length }) : x.approx ? x.members[0].country ?? '' : x.members[0].city ?? x.members[0].country ?? '').replace(/[{}|]/g, '')}} {b|${f.count(x.n)}}`,
       position: 'right',
       distance: 6,
@@ -336,7 +338,7 @@ export function WorldMap({ points, server, tunnel, tunnelTile = true, loops, fli
 
   useEffect(() => {
     renderRef.current();
-  }, [points, server, loops, highlightOwner, maxLinesIn, maxLinesOut, maxMarkersOut, theme, locale]);
+  }, [points, server, loops, highlightOwner, maxLinesIn, maxLinesOut, maxMarkersOut, theme, locale, labels]);
 
   // One-shot light dots: start new IDs, remove them when finished
   useEffect(() => {

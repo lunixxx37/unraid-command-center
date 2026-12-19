@@ -1,0 +1,253 @@
+/* ==========================================================================
+   Custom Dashboard – renderer styles (spec §5.4, §5.5, §6.2, §6.3, §8.2–§8.7, DS §6.20)
+   The dashboard root (.cd-root) carries data-theme (base token set), every derived token as inline custom
+   property and data attributes for the style switches. Everything here uses tokens only; the few literal
+   colours are shadow inks and the raised status values of the preset High Contrast (§8.3), which by rule live
+   in CSS, never in .ts/.tsx.
+   ========================================================================== */
+
+/* ---- Alias tokens (§6.2 item 3) ------------------------------------------
+   tokens.css defines these through other tokens; a custom property is resolved where it is declared, so they
+   are re-declared on the dashboard root with their original expressions and resolve against the dashboard's
+   values. Keep in sync with tokens.css (unit test: render/__tests__/dashboard-css.test.ts). */
+.cd-root[data-theme] {
+  --cc-map-http: var(--cc-series-1);
+  --cc-map-direct: var(--cc-series-2);
+  --cc-map-outbound: var(--cc-series-5);
+  --cc-shadow-popover: 0 12px 32px -8px rgb(0 0 0 / 0.7), 0 0 0 1px var(--cc-line-2);
+  --cc-shadow-dialog: 0 32px 80px -16px rgb(0 0 0 / 0.8), 0 0 0 1px var(--cc-line-2);
+  --cc-focus-ring: 0 0 0 2px var(--cc-bg-1), 0 0 0 4px var(--cc-accent);
+  /* widget Appearance › Shadow "Soft" */
+  --cd-shadow-soft: 0 4px 14px -6px rgb(0 0 0 / 0.5);
+}
+.cd-root[data-theme="light"] {
+  --cc-shadow-popover: 0 12px 32px -10px rgb(20 40 70 / 0.28), 0 0 0 1px var(--cc-line-2);
+  --cc-shadow-dialog: 0 32px 80px -20px rgb(20 40 70 / 0.4), 0 0 0 1px var(--cc-line-2);
+  --cd-shadow-soft: 0 4px 14px -6px rgb(20 40 70 / 0.18);
+}
+
+/* ---- Preset High Contrast: raised status values (§8.3). Status always keeps its icon or word. ---- */
+.cd-root[data-cd-preset="high-contrast"] {
+  --cc-ok: #4dffa0;
+  --cc-ok-text: #4dffa0;
+  --cc-ok-bg: rgb(77 255 160 / 0.14);
+  --cc-ok-line: rgb(77 255 160 / 0.5);
+  --cc-warn: #ffd23f;
+  --cc-warn-text: #ffd23f;
+  --cc-warn-bg: rgb(255 210 63 / 0.14);
+  --cc-warn-line: rgb(255 210 63 / 0.5);
+  --cc-crit: #ff6b7a;
+  --cc-crit-text: #ff6b7a;
+  --cc-crit-bg: rgb(255 107 122 / 0.15);
+  --cc-crit-line: rgb(255 107 122 / 0.55);
+  --cc-glow-crit: 0 0 0 1px rgb(255 107 122 / 0.55), 0 0 18px -4px rgb(255 107 122 / 0.55);
+  --cc-glow-warn: 0 0 0 1px rgb(255 210 63 / 0.5), 0 0 16px -6px rgb(255 210 63 / 0.5);
+}
+
+/* ---- Root, background, sheet (§6.3, §8.7) ---------------------------------- */
+.cd-root {
+  position: relative;
+  /* clips the sticky background layer; fixed tooltips escape (their containing block is the viewport) */
+  overflow: clip;
+  min-height: 100%;
+  box-sizing: border-box;
+  /* html resolves these against the app theme; re-declare so the dashboard's values apply */
+  font-family: var(--cc-font-sans);
+  color: var(--cc-text-2);
+  background-color: var(--cc-bg-1);
+}
+/* "Fixed while scrolling": a layer at viewport size behind the content, sticky instead of background-attachment */
+.cd-bg-layer {
+  position: sticky;
+  top: 0;
+  height: 100dvh;
+  margin-bottom: -100dvh;
+  z-index: 0;
+  pointer-events: none;
+}
+.cd-sheet {
+  position: relative;
+  z-index: 1;
+  box-sizing: border-box;
+  padding: var(--cc-page-pad);
+}
+.cd-sheet-inner { position: relative; }
+.cd-tips { position: relative; z-index: 2; }
+
+/* Numbers: "Mono" is the app look (small figures mono, key figures sans tabular); "Sans tabular" sets every
+   figure in the dashboard font with tabular digits. */
+.cd-root[data-cd-numbers="sans"] .num { font-family: var(--cc-font-sans); font-variant-numeric: tabular-nums; letter-spacing: 0; }
+
+/* ---- Sections (§5.5) -------------------------------------------------------- */
+.cd-section { position: relative; }
+.cd-section + .cd-section { margin-top: var(--cd-sec-space, 1.25rem); }
+.cd-section[data-cd-bg="1"] {
+  padding: var(--cc-panel-pad);
+  border-radius: var(--cc-radius-lg);
+  background: var(--cd-sec-bg);
+}
+.cd-section[data-cd-hidden="1"] { opacity: 0.45; outline: 1px dashed var(--cc-line-2); outline-offset: 0.25rem; border-radius: var(--cc-radius-lg); }
+.cd-sec-head {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  height: 1.75rem;
+  margin-bottom: calc(var(--cd-sec-space, 1.25rem) / 2);
+  min-width: 0;
+}
+.cd-section[data-cd-collapsed="1"] .cd-sec-head { margin-bottom: 0; }
+.cd-sec-marker { flex: none; width: 3px; height: 0.875rem; border-radius: 1px; background: var(--cd-highlight, var(--cc-accent)); }
+.cd-sec-title {
+  margin: 0;
+  min-width: 0;
+  font-size: 0.8125rem;
+  line-height: 1.25rem;
+  font-weight: 600;
+  color: var(--cc-text-1);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.cd-sec-fill { flex: 1; min-width: 1rem; display: flex; align-items: center; }
+.cd-sec-rule { display: block; width: 100%; height: 1px; background: var(--cc-line-2); }
+.cd-sec-count { flex: none; font-size: 0.6875rem; color: var(--cc-text-3); white-space: nowrap; }
+.cd-sec-toggle svg, .cd-sec-chevron { transition: transform var(--cc-dur-2) var(--cc-ease-out); }
+.cd-sec-chevron { width: 1rem; height: 1rem; color: var(--cc-text-3); }
+.cd-section[data-cd-collapsed="1"] .cd-sec-toggle svg { transform: rotate(-90deg); }
+
+/* ---- Grids (§5.4.1, §5.4.3) -------------------------------------------------- */
+.cd-grid-wrap { position: relative; }
+/* handle hit areas: 24 px on screen at every zoom (44 px for coarse pointers); app.css sizes them from this */
+.cd-grid { --cd-handle-hit: calc(24px / var(--cd-z, 1)); }
+@media (pointer: coarse) { .cd-grid { --cd-handle-hit: calc(44px / var(--cd-z, 1)); } }
+/* the library's placeholder stays measurable for the chrome layer but is invisible */
+.cd-grid .react-grid-item.react-grid-placeholder { background: transparent; border-color: transparent; box-shadow: none; }
+/* only the editor animates rearranging; view modes place items without transitions */
+.cd-root:not([data-cd-mode="edit"]) .cd-grid > .react-grid-item { transition: none; }
+.cd-item { min-width: 0; }
+.cd-item-inner {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  border-radius: var(--cc-radius-lg);
+  transition: transform var(--cc-dur-2) var(--cc-ease-out), opacity var(--cc-dur-2), box-shadow var(--cc-dur-2);
+}
+/* the lift while dragging is applied to the inner wrapper: the library positions the item with a transform */
+.cd-grid > .react-grid-item.react-draggable-dragging > .cd-item-inner { transform: scale(1.02); opacity: 0.92; box-shadow: var(--cc-shadow-raised); }
+.cd-root[data-cd-mode="edit"] .cd-grid > .react-grid-item.react-draggable-dragging > .cd-item-inner { cursor: grabbing; }
+/* editor and previews: content is inert (no tooltips, links, zoom); live data keeps flowing */
+.cd-root[data-cd-mode="edit"] .cd-fw,
+.cd-root[data-cd-mode="thumbnail"] .cd-fw { pointer-events: none; }
+.cd-root[data-cd-mode="edit"] .cd-grid > .react-grid-item > .cd-item-inner { cursor: default; }
+.cd-root[data-cd-mode="edit"] .cd-grid-wrap[data-cd-editable] > .cd-grid > .react-grid-item:not(.static) > .cd-item-inner:hover { cursor: grab; }
+
+/* content placeholders of the editor (§5.4.2) */
+.cd-empty-zone {
+  position: absolute;
+  inset: 0 0 auto 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px dashed var(--cc-line-2);
+  border-radius: var(--cc-radius-lg);
+  color: var(--cc-text-3);
+  font-size: 0.8125rem;
+  pointer-events: none;
+}
+.cd-hidden-outline {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.375rem;
+  padding: 0.5rem;
+  box-sizing: border-box;
+  border: 1px dashed var(--cc-line-2);
+  border-radius: var(--cc-radius-lg);
+  color: var(--cc-text-3);
+  font-size: 0.75rem;
+  overflow: hidden;
+  pointer-events: none;
+}
+.cd-hidden-outline svg { width: 0.875rem; height: 0.875rem; flex: none; }
+.cd-hidden-outline span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* ---- Groups (§5.5): owner bracket and nested grid ---------------------------------- */
+.cd-group { position: relative; display: flex; flex-direction: column; width: 100%; height: 100%; }
+.cd-bracket {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: 0.125rem;
+  height: 1.25rem;
+  padding-bottom: 0.3125rem;
+  box-sizing: border-box;
+  min-width: 0;
+}
+.cd-bracket-label { font-size: 0.6875rem; line-height: 0.875rem; color: var(--cc-text-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cd-bracket-line { display: block; height: 1px; background: var(--cd-bracket, var(--cd-highlight, var(--cc-accent))); }
+.cd-group-grid { flex: 1; min-height: 0; }
+
+/* ---- Widget frame (§5.6.3, §5.6.4, §8.5) --------------------------------------- */
+.cd-fw {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  /* per-widget font overrides --cc-font-sans on this element */
+  font-family: var(--cc-font-sans);
+}
+.cd-fw > .cd-frame { width: 100%; height: 100%; box-sizing: border-box; }
+.cd-frame.cc-panel {
+  background: var(--cd-w-bg, var(--cc-surface-1));
+  border-width: var(--cd-w-border-w, var(--cd-border-w, 1px));
+  border-color: var(--cd-w-border, var(--cc-line-1));
+  border-radius: var(--cd-w-radius, var(--cc-radius-lg));
+}
+.cd-frame.cc-panel:not([data-glow]):not([data-status]) { box-shadow: var(--cd-w-shadow, var(--cc-shadow-panel)); }
+/* critical glow (§8.3): presentation only, on widgets whose content reports a critical state (setStatus) */
+.cd-root[data-cd-mode="present"] .cd-frame.cc-panel[data-glow="crit"] { box-shadow: var(--cc-shadow-panel), var(--cc-glow-crit); }
+.cd-root[data-cd-mode="present"] .cd-frame.cd-bare[data-glow="crit"] { box-shadow: var(--cc-glow-crit); border-radius: var(--cd-w-radius, var(--cc-radius-lg)); }
+.cd-frame > .cc-panel-head { height: var(--cc-panel-head-h); min-height: var(--cc-panel-head-h); }
+.cd-fw[data-cd-header="compact"] > .cd-frame > .cc-panel-head { height: 2rem; min-height: 2rem; }
+/* narrow widgets: the title truncates first, the right-hand group (pills, link arrow) keeps its width */
+.cd-frame > .cc-panel-head > :last-child { flex-shrink: 0; }
+.cd-head-actions { display: inline-flex; align-items: center; gap: 0.375rem; }
+/* not even the pills fit (WidgetFrame useHeaderFit): icon only, the full text is the group's tooltip; pills
+   without an icon keep a short truncated text */
+.cd-fw[data-cd-pills="icon"] > .cd-frame > .cc-panel-head .cd-head-actions .cc-pill:has(> svg) { font-size: 0; gap: 0; padding: 0 0.25rem; }
+.cd-fw[data-cd-pills="icon"] > .cd-frame > .cc-panel-head .cd-head-actions .cc-pill:not(:has(> svg)) { display: inline-block; max-width: 3.5rem; overflow: hidden; text-overflow: ellipsis; line-height: 1.125rem; }
+.cd-frame > .cc-panel-body {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: var(--cd-w-pad, calc(var(--cc-panel-pad) * 0.75) var(--cc-panel-pad) var(--cc-panel-pad));
+}
+.cd-fw[data-cd-header="hidden"] > .cd-frame > .cc-panel-body { padding: var(--cd-w-pad, var(--cc-panel-pad)); }
+.cd-content { position: relative; flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; }
+.cd-content > :only-child { flex: 1 1 auto; min-height: 0; }
+.cd-bare { position: relative; width: 100%; height: 100%; display: flex; flex-direction: column; }
+.cd-bare > :only-child { flex: 1 1 auto; min-height: 0; }
+.cd-root[data-cd-mode="edit"] .cd-bare { outline: 1px dashed var(--cc-line-2); outline-offset: -1px; border-radius: var(--cc-radius-lg); }
+
+/* title style: dashboard default on the root, widget override on the wrapper */
+.cd-root[data-cd-titles="sentence"] .cd-fw:not([data-cd-title="micro"]) > .cd-frame .cc-panel-title,
+.cd-fw[data-cd-title="sentence"] > .cd-frame .cc-panel-title {
+  text-transform: none;
+  letter-spacing: normal;
+  font-size: var(--cc-text-sm);
+  color: var(--cc-text-1);
+}
+.cd-root[data-cd-titles="sentence"] .cd-fw[data-cd-title="micro"] > .cd-frame .cc-panel-title { text-transform: uppercase; }
+.cd-title-icon { display: inline-block; width: 0.875rem; height: 0.875rem; margin-right: 0.375rem; vertical-align: -0.125rem; color: var(--cd-highlight, var(--cc-text-3)); }
+/* hidden header: the live dot moves into the content corner */
+.cd-live-corner { position: absolute; top: 0.625rem; right: 0.625rem; z-index: 1; }
+
+/* unknown widget type: a content placeholder, uses the dashboard's tokens */
+.cd-unknown { align-items: center; justify-content: center; gap: 0.25rem; text-align: center; color: var(--cc-text-3); }
+.cd-unknown > * { flex: none; }
+.cd-unknown-icon { width: 1.125rem; height: 1.125rem; }
+.cd-unknown-title { font-size: var(--cc-text-sm); font-weight: 500; color: var(--cc-text-1); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cd-unknown-text { font-size: var(--cc-text-xs); color: var(--cc-text-3); }

@@ -20,6 +20,9 @@
 /* kiosk scale (root font grows further) */
 html[data-kiosk="1"][data-kiosk-scale="125"] { font-size: 125%; }
 html[data-kiosk="1"][data-kiosk-scale="150"] { font-size: 150%; }
+/* Custom Dashboard presentation (spec §6.3, §10.1): root size in px set by PresentationShell.
+   The second selector outranks the kiosk-scale rule above in case kiosk is still on. */
+html[data-cd-present], html[data-kiosk="1"][data-kiosk-scale][data-cd-present] { font-size: var(--cd-root-px); }
 
 @layer components {
   /* ---------- Panel (§6.1) ---------- */
@@ -36,7 +39,7 @@ html[data-kiosk="1"][data-kiosk-scale="150"] { font-size: 150%; }
   .cc-panel[data-status="crit"] { box-shadow: var(--cc-shadow-panel), inset 3px 0 0 var(--cc-crit); }
   .cc-panel[data-status="info"] { box-shadow: var(--cc-shadow-panel), inset 3px 0 0 var(--cc-info); }
   .cc-panel[data-status="ok"] { box-shadow: var(--cc-shadow-panel), inset 3px 0 0 var(--cc-ok); }
-  html[data-kiosk="1"] .cc-panel[data-glow="crit"] { box-shadow: var(--cc-shadow-panel), var(--cc-glow-crit); }
+  html[data-kiosk="1"] .cc-panel[data-glow="crit"], html[data-cd-present] .cc-panel[data-glow="crit"] { box-shadow: var(--cc-shadow-panel), var(--cc-glow-crit); }
   .cc-panel-inset { background: var(--cc-surface-2); border: 1px solid var(--cc-line-1); border-radius: var(--cc-radius-md); }
   .cc-livemark { position: absolute; left: 0.875rem; top: -1px; width: 1.5rem; height: 1px; background: var(--cc-accent); box-shadow: 0 0 0.5rem 1px var(--cc-accent); opacity: .9; pointer-events: none; }
   .cc-panel-head { display: flex; align-items: center; gap: 0.5rem; height: var(--cc-panel-head-h); min-height: var(--cc-panel-head-h); padding: 0 0.5rem 0 1rem; border-bottom: 1px solid var(--cc-line-1); }
@@ -87,13 +90,13 @@ html[data-kiosk="1"][data-kiosk-scale="150"] { font-size: 150%; }
   .cc-btn[data-variant="tertiary"]:hover:not(:disabled) { background: var(--cc-surface-2); color: var(--cc-text-1); }
   .cc-btn[data-variant="danger"] { background: var(--cc-crit-bg); border-color: var(--cc-crit-line); color: var(--cc-crit-text); }
   .cc-btn[data-variant="danger"]:hover:not(:disabled) { background: var(--cc-crit); color: var(--cc-text-on-accent); }
-  .cc-btn:disabled { opacity: .45; }
+  .cc-btn:disabled, .cc-btn[aria-disabled="true"] { opacity: .45; }
   .cc-btn[data-size="sm"] { height: 1.625rem; padding: 0 0.5625rem; font-size: var(--cc-text-xs); }
   .cc-iconbtn { display: inline-flex; align-items: center; justify-content: center; width: 1.75rem; height: 1.75rem; border-radius: var(--cc-radius-sm); color: var(--cc-text-3); border: 1px solid transparent; background: transparent; transition: background-color var(--cc-dur-1), color var(--cc-dur-1); flex: none; }
   .cc-iconbtn svg { width: 1rem; height: 1rem; }
   .cc-iconbtn:hover:not(:disabled) { background: var(--cc-surface-2); color: var(--cc-text-1); }
   .cc-iconbtn[data-active="1"] { color: var(--cc-accent-text); background: var(--cc-accent-bg); }
-  .cc-iconbtn:disabled { opacity: .45; }
+  .cc-iconbtn:disabled, .cc-iconbtn[aria-disabled="true"] { opacity: .45; }
   .cc-iconbtn[data-tone="danger"]:hover:not(:disabled) { color: var(--cc-crit-text); background: var(--cc-crit-bg); }
   @media (pointer: coarse) { .cc-iconbtn, .cc-btn { min-height: 2.75rem; min-width: 2.75rem; } }
   .cc-kbd { display: inline-flex; align-items: center; height: 1.125rem; padding: 0 0.3125rem; border: 1px solid var(--cc-line-2); border-radius: var(--cc-radius-xs); font-family: var(--cc-font-mono); font-size: var(--cc-text-2xs); color: var(--cc-text-3); }
@@ -185,6 +188,21 @@ html[data-kiosk="1"][data-kiosk-scale="150"] { font-size: 150%; }
 .react-grid-item > .react-resizable-handle { position: absolute; width: 1.125rem; height: 1.125rem; bottom: 2px; right: 2px; cursor: se-resize; z-index: 4; }
 .react-grid-item > .react-resizable-handle::after { content: ""; position: absolute; right: 0.25rem; bottom: 0.25rem; width: 0.625rem; height: 0.625rem; border-right: 2px solid var(--cc-accent); border-bottom: 2px solid var(--cc-accent); border-radius: 0 0 3px 0; }
 .react-grid-item > .react-resizable-handle:not(.react-resizable-handle-se) { display: none; }
+
+/* Custom Dashboard grids (spec §5.4.3): all 8 handles are invisible hit areas; the visible handles are
+   drawn on the editor's chrome layer. Hit size from --cd-handle-hit (the canvas sets 24px ÷ zoom). */
+.cd-grid .react-grid-item > .react-resizable-handle { display: block; width: var(--cd-handle-hit, 1.125rem); height: var(--cd-handle-hit, 1.125rem); margin: 0; }
+.cd-grid .react-grid-item > .react-resizable-handle::after { content: none; }
+.cd-grid .react-grid-item > .react-resizable-handle-se { inset: auto calc(var(--cd-handle-hit, 1.125rem) / -2) calc(var(--cd-handle-hit, 1.125rem) / -2) auto; cursor: nwse-resize; }
+.cd-grid .react-grid-item > .react-resizable-handle-sw { inset: auto auto calc(var(--cd-handle-hit, 1.125rem) / -2) calc(var(--cd-handle-hit, 1.125rem) / -2); cursor: nesw-resize; }
+.cd-grid .react-grid-item > .react-resizable-handle-ne { inset: calc(var(--cd-handle-hit, 1.125rem) / -2) calc(var(--cd-handle-hit, 1.125rem) / -2) auto auto; cursor: nesw-resize; }
+.cd-grid .react-grid-item > .react-resizable-handle-nw { inset: calc(var(--cd-handle-hit, 1.125rem) / -2) auto auto calc(var(--cd-handle-hit, 1.125rem) / -2); cursor: nwse-resize; }
+.cd-grid .react-grid-item > .react-resizable-handle-n { inset: calc(var(--cd-handle-hit, 1.125rem) / -2) auto auto calc(50% - var(--cd-handle-hit, 1.125rem) / 2); cursor: ns-resize; }
+.cd-grid .react-grid-item > .react-resizable-handle-s { inset: auto auto calc(var(--cd-handle-hit, 1.125rem) / -2) calc(50% - var(--cd-handle-hit, 1.125rem) / 2); cursor: ns-resize; }
+.cd-grid .react-grid-item > .react-resizable-handle-e { inset: calc(50% - var(--cd-handle-hit, 1.125rem) / 2) calc(var(--cd-handle-hit, 1.125rem) / -2) auto auto; cursor: ew-resize; }
+.cd-grid .react-grid-item > .react-resizable-handle-w { inset: calc(50% - var(--cd-handle-hit, 1.125rem) / 2) auto auto calc(var(--cd-handle-hit, 1.125rem) / -2); cursor: ew-resize; }
+/* items that are not resizable (locked, view mode) keep no handles */
+.cd-grid .react-grid-item.react-resizable-hide > .react-resizable-handle { display: none; }
 
 @keyframes cc-fade-in { from { opacity: 0; } to { opacity: 1; } }
 @keyframes cc-dialog-in { from { opacity: 0; transform: scale(.97); } to { opacity: 1; transform: none; } }

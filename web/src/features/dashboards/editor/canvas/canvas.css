@@ -1,0 +1,457 @@
+/* ==========================================================================
+   Custom Dashboard – editor canvas and chrome layer (spec §5.1, §5.4, §5.5, §9, §13, §14)
+   The stage scrolls; it holds the sheet (the themed, zoomed dashboard root) and the chrome layer, an absolutely
+   positioned sibling outside the theme and outside the zoom. Everything on the chrome layer uses app tokens and
+   stays at 100 % size at every zoom level. Content placeholders inside the sheet (.cdc-empty) use the
+   dashboard's tokens because they sit inside its theme root.
+   ========================================================================== */
+
+.cdc {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
+  background: var(--cc-bg-0);
+}
+
+/* ---- Notices above the stage (device custom, version preview) ------------------------------------- */
+.cdc-notice {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 2rem;
+  padding: 0.25rem 0.75rem;
+  border-bottom: 1px solid var(--cc-line-1);
+  background: var(--cc-surface-1);
+  font-size: var(--cc-text-xs);
+  color: var(--cc-text-2);
+  animation: cdc-in var(--cc-dur-2) var(--cc-ease-out);
+}
+.cdc-notice[data-tone="accent"] { background: var(--cc-accent-bg); color: var(--cc-text-1); border-bottom-color: var(--cc-line-accent); }
+.cdc-notice > svg { width: 0.875rem; height: 0.875rem; flex: none; color: var(--cc-accent-text); }
+.cdc-notice-text { min-width: 0; flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cdc-notice .cc-btn { flex: none; }
+
+/* ---- Ruler (20 px, column numbers) -------------------------------------------------------------------- */
+.cdc-ruler {
+  position: relative;
+  flex: none;
+  height: 1.25rem;
+  overflow: hidden;
+  border-bottom: 1px solid var(--cc-line-1);
+  background: var(--cc-bg-0);
+}
+.cdc-ruler-col {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-left: 1px solid var(--cc-line-1);
+  font-family: var(--cc-font-mono);
+  font-size: 0.625rem;
+  color: var(--cc-text-4);
+  transition: background-color var(--cc-dur-1), color var(--cc-dur-1);
+}
+.cdc-ruler-col:last-child { border-right: 1px solid var(--cc-line-1); }
+.cdc-ruler-col[data-on="1"] { background: var(--cc-accent-bg); color: var(--cc-accent-text); }
+
+/* ---- Stage ---------------------------------------------------------------------------------------------- */
+.cdc-stage {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+  outline: none;
+  background: var(--cc-bg-0);
+  /* marquee and drags never select text */
+  user-select: none;
+  -webkit-user-select: none;
+}
+.cdc-stage input { user-select: text; -webkit-user-select: text; }
+.cdc-stage:focus-visible { box-shadow: inset 0 0 0 2px var(--cc-accent); }
+.cdc-content {
+  position: relative;
+  box-sizing: border-box;
+  width: max-content;
+  min-width: 100%;
+  min-height: 100%;
+  padding: 20px 24px 64px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+.cdc-device {
+  position: relative;
+  flex: none;
+}
+.cdc-device[data-device="mobile"] {
+  padding: 12px;
+  border: 1px solid var(--cc-line-2);
+  border-radius: 28px;
+  background: var(--cc-bg-1);
+}
+/* the sheet = the dashboard root: radius 12 px (outline and shadow are drawn by the chrome layer) */
+.cdc-sheet.cd-root { border-radius: 12px; min-height: 0; }
+.cdc-device[data-device="mobile"] .cdc-sheet.cd-root { border-radius: 18px; }
+
+/* focus on canvas items: the chrome layer draws the ring; selection and focus stay distinguishable */
+.cdc-stage .cd-item-inner:focus { outline: none; }
+/* an entered group: the rest of the canvas dims to 60 % (§5.5) */
+.cdc-stage[data-entered] .cd-sec-head,
+.cdc-stage[data-entered] .cd-grid > .react-grid-item > .cd-item-inner:not([data-cd-kind="member"]):not(:has(> .cd-group[data-cd-entered])) { opacity: 0.6; transition: opacity var(--cc-dur-2); }
+/* new blank dashboard: the empty-canvas block replaces the empty section zone */
+.cdc-stage[data-blank] .cd-grid-wrap { display: none; }
+/* while a keyboard drag runs the content is not interactive */
+.cdc-stage[data-grab] .cd-grid { cursor: default; }
+
+/* ---- Empty canvas block (inside the sheet: dashboard tokens) ---------------------------------------- */
+.cdc-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.75rem;
+  min-height: 22rem;
+  margin: 0.5rem 0;
+  padding: 2rem 1.5rem;
+  box-sizing: border-box;
+  border: 1px dashed var(--cc-line-2);
+  border-radius: var(--cc-radius-lg);
+  text-align: center;
+  color: var(--cc-text-3);
+  transition: border-color var(--cc-dur-1), background-color var(--cc-dur-1);
+}
+.cdc-empty[data-over="1"] { border-color: var(--cc-accent); background: var(--cc-accent-bg); }
+.cdc-empty-icon { width: 2.5rem; height: 2.5rem; display: grid; place-items: center; border-radius: var(--cc-radius-lg); background: var(--cc-accent-bg); color: var(--cc-accent); }
+.cdc-empty-icon svg { width: 1.25rem; height: 1.25rem; }
+.cdc-empty-title { font-size: var(--cc-text-md); font-weight: 600; color: var(--cc-text-1); }
+.cdc-empty-sub { font-size: var(--cc-text-sm); color: var(--cc-text-3); }
+.cdc-empty-quick { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.5rem; margin-top: 0.25rem; }
+.cdc-empty-link { margin-top: 0.25rem; font-size: var(--cc-text-xs); color: var(--cc-accent-text); background: none; border: 0; padding: 0.25rem; cursor: pointer; border-radius: var(--cc-radius-sm); }
+.cdc-empty-link:hover { text-decoration: underline; }
+.cdc-empty-link:focus-visible { box-shadow: var(--cc-focus-ring); outline: none; }
+.cdc-empty[data-kind="hidden"] { min-height: 12rem; }
+.cdc-empty[data-kind="blank"] { min-height: 34rem; gap: 0.875rem; }
+.cdc-empty[data-kind="blank"] .cdc-empty-icon { width: 3rem; height: 3rem; }
+.cdc-empty[data-kind="blank"] .cdc-empty-icon svg { width: 1.5rem; height: 1.5rem; }
+.cdc-empty[data-kind="blank"] .cdc-empty-title { font-size: var(--cc-text-lg); }
+
+/* ---- Footer (26 px) -------------------------------------------------------------------------------- */
+.cdc-foot {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 0.875rem;
+  height: 1.625rem;
+  padding: 0 0.75rem;
+  border-top: 1px solid var(--cc-line-1);
+  background: var(--cc-bg-1);
+  font-size: 0.6875rem;
+  color: var(--cc-text-3);
+  white-space: nowrap;
+  overflow: hidden;
+}
+.cdc-foot-item { display: inline-flex; align-items: center; gap: 0.375rem; min-width: 0; }
+.cdc-foot-item > svg { width: 0.75rem; height: 0.75rem; flex: none; }
+.cdc-foot-grow { flex: 1; min-width: 0.5rem; }
+.cdc-foot .cc-pill { height: 1.125rem; }
+.cdc-foot .cc-kbd { height: 1rem; }
+.cdc-foot-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  height: 1.25rem;
+  padding: 0 0.375rem;
+  border-radius: var(--cc-radius-sm);
+  border: 0;
+  background: transparent;
+  color: var(--cc-text-2);
+  font: inherit;
+  cursor: pointer;
+}
+.cdc-foot-btn:hover { background: var(--cc-surface-2); color: var(--cc-text-1); }
+.cdc-foot-btn:focus-visible { outline: none; box-shadow: var(--cc-focus-ring); }
+.cdc-foot-btn svg { width: 0.75rem; height: 0.75rem; }
+.cdc-foot-warn { color: var(--cc-warn-text); }
+
+/* ==========================================================================
+   Chrome layer
+   ========================================================================== */
+.cdc-chrome {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  user-select: none;
+  z-index: 3;
+  font-family: var(--cc-font-sans);
+  animation: cdc-in var(--cc-dur-2) var(--cc-ease-out);
+}
+.cdc-chrome > * { position: absolute; box-sizing: border-box; }
+.cdc-ui { pointer-events: auto; }
+
+.cdc-sheetframe {
+  border-radius: 12px;
+  box-shadow: 0 0 0 1px var(--cc-line-2), 0 24px 60px -24px rgb(0 0 0 / 0.55);
+}
+:root[data-theme="light"] .cdc-sheetframe { box-shadow: 0 0 0 1px var(--cc-line-2), 0 24px 60px -24px rgb(20 40 70 / 0.25); }
+.cdc-device[data-device="mobile"] + .cdc-chrome .cdc-sheetframe { border-radius: 18px; }
+
+/* hover, selection, focus, flash ------------------------------------------------------------------- */
+.cdc-hover { border: 1px solid var(--cc-line-3); border-radius: 10px; animation: cdc-in var(--cc-dur-1) linear; }
+.cdc-sel { border: 1.5px solid var(--cc-accent); border-radius: 10px; box-shadow: var(--cc-glow-accent); }
+.cdc-sel[data-multi="1"] { box-shadow: none; }
+.cdc-focus { border-radius: 10px; box-shadow: var(--cc-focus-ring); }
+.cdc-flash { border: 2px solid var(--cc-accent); border-radius: 10px; opacity: 0; animation: cdc-flash 600ms var(--cc-ease-out); }
+.cdc-secsel { border: 1px dashed var(--cc-line-accent); border-radius: 10px; }
+@keyframes cdc-flash { 0% { opacity: 1; } 60% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes cdc-in { from { opacity: 0; } to { opacity: 1; } }
+
+.cdc-handle {
+  width: 9px;
+  height: 9px;
+  border-radius: 2px;
+  background: var(--cc-surface-1);
+  border: 1.5px solid var(--cc-accent);
+  animation: cdc-in var(--cc-dur-1) linear;
+}
+.cdc-handle[data-on="1"] { background: var(--cc-accent); }
+
+/* tags --------------------------------------------------------------------------------------------- */
+.cdc-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  height: 18px;
+  padding: 0 6px;
+  border-radius: 3px;
+  font-family: var(--cc-font-mono);
+  font-size: 11px;
+  line-height: 18px;
+  white-space: nowrap;
+}
+.cdc-tag svg { width: 11px; height: 11px; flex: none; }
+.cdc-tag-type { background: var(--cc-surface-3); color: var(--cc-text-2); box-shadow: 0 0 0 1px var(--cc-line-2); font-family: var(--cc-font-sans); max-width: 16rem; overflow: hidden; text-overflow: ellipsis; animation: cdc-in var(--cc-dur-1) linear; }
+.cdc-tag-size,
+.cdc-tag-count,
+.cdc-tag-drop { background: var(--cc-accent); color: var(--cc-text-on-accent); }
+.cdc-tag-size[data-warn="1"] { background: var(--cc-warn-bg); color: var(--cc-warn-text); box-shadow: 0 0 0 1px var(--cc-warn-line); }
+.cdc-tag-drop[data-invalid="1"] { background: var(--cc-crit-bg); color: var(--cc-crit-text); box-shadow: 0 0 0 1px var(--cc-crit-line); }
+.cdc-tag-lock { background: var(--cc-surface-3); color: var(--cc-text-2); box-shadow: 0 0 0 1px var(--cc-line-2); font-family: var(--cc-font-sans); }
+.cdc-tag-lock[data-flash="1"] { animation: cdc-lockflash 700ms var(--cc-ease-out); }
+@keyframes cdc-lockflash { 0%, 50% { background: var(--cc-accent-bg); color: var(--cc-accent-text); box-shadow: 0 0 0 1px var(--cc-line-accent); } }
+.cdc-tag-new { background: var(--cc-info-bg); color: var(--cc-info-text); box-shadow: 0 0 0 1px var(--cc-info-line); font-family: var(--cc-font-sans); }
+
+/* multi-selection, marquee, drop target, ghost, guides --------------------------------------------- */
+.cdc-multibox { border: 1px dashed var(--cc-line-accent); border-radius: 12px; }
+.cdc-marquee { background: var(--cc-accent-bg); border: 1px solid var(--cc-line-accent); border-radius: 2px; }
+.cdc-drop {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--cc-accent-bg);
+  border: 1.5px dashed var(--cc-line-accent);
+  color: var(--cc-crit-text);
+  animation: cdc-in var(--cc-dur-1) linear;
+}
+.cdc-drop[data-invalid="1"] { background: var(--cc-crit-bg); border-color: var(--cc-crit-line); }
+.cdc-drop svg { width: 1.25rem; height: 1.25rem; }
+.cdc-ghost { border: 1px dashed var(--cc-line-2); }
+.cdc-guide { background: var(--cc-accent); }
+.cdc-guide::before,
+.cdc-guide::after { content: ""; position: absolute; background: var(--cc-accent); }
+.cdc-guide[data-axis="x"]::before,
+.cdc-guide[data-axis="x"]::after { left: -2px; width: 5px; height: 1px; }
+.cdc-guide[data-axis="x"]::before { top: 0; }
+.cdc-guide[data-axis="x"]::after { bottom: 0; }
+.cdc-guide[data-axis="y"]::before,
+.cdc-guide[data-axis="y"]::after { top: -2px; height: 5px; width: 1px; }
+.cdc-guide[data-axis="y"]::before { left: 0; }
+.cdc-guide[data-axis="y"]::after { right: 0; }
+.cdc-dropsec { border: 1px solid var(--cc-line-accent); border-radius: 10px; }
+
+/* grid overlay (§5.4.1): column bands in the accent at 3.5 %, 1 px row lines ------------------------- */
+.cdc-gridov { animation: cdc-in var(--cc-dur-2) var(--cc-ease-out); overflow: hidden; }
+.cdc-gridov-col { position: absolute; top: 0; bottom: 0; background: color-mix(in srgb, var(--cc-accent) 3.5%, transparent); }
+.cdc-gridov-rows { position: absolute; inset: 0; }
+
+/* fold guide --------------------------------------------------------------------------------------- */
+.cdc-fold { height: 0; border-top: 1px dashed var(--cc-line-3); }
+.cdc-fold::before,
+.cdc-fold::after { content: ""; position: absolute; top: -6px; border: 5px solid transparent; }
+.cdc-fold::before { left: -1px; border-left-color: var(--cc-text-3); }
+.cdc-fold::after { right: -1px; border-right-color: var(--cc-text-3); }
+.cdc-fold-label { position: absolute; right: 12px; top: -19px; font-family: var(--cc-font-mono); font-size: 10px; color: var(--cc-text-3); background: var(--cc-bg-0); padding: 0 4px; border-radius: 3px; }
+
+/* action bar ---------------------------------------------------------------------------------------- */
+.cdc-abar {
+  display: flex;
+  align-items: center;
+  gap: 1px;
+  height: 30px;
+  padding: 2px;
+  border-radius: 7px;
+  background: var(--cc-surface-3);
+  box-shadow: var(--cc-shadow-popover);
+  white-space: nowrap;
+  z-index: 3;
+  animation: cdc-in var(--cc-dur-1) linear;
+}
+.cdc-abar-name {
+  display: flex;
+  align-items: center;
+  max-width: 11rem;
+  height: 100%;
+  margin-right: 3px;
+  padding: 0 10px 0 8px;
+  border-right: 1px solid var(--cc-line-2);
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--cc-accent-text);
+}
+.cdc-abar-name > span { overflow: hidden; text-overflow: ellipsis; }
+.cdc-abar .cc-iconbtn { width: 26px; height: 26px; }
+.cdc-abar .cc-iconbtn svg { width: 14px; height: 14px; }
+/* the grip is the only way to move an item with a coarse pointer (§5.1): its gestures never scroll the canvas */
+.cdc-abar .cdc-abar-grip { cursor: grab; touch-action: none; }
+.cdc-abar .cdc-abar-grip:active { cursor: grabbing; }
+.cdc-abar .cdc-abar-remove { color: var(--cc-crit-text); }
+.cdc-abar-sep { width: 1px; height: 18px; margin: 0 3px; background: var(--cc-line-2); flex: none; }
+@media (pointer: coarse) {
+  .cdc-abar { height: 48px; }
+  .cdc-abar .cc-iconbtn { width: 44px; height: 44px; min-width: 44px; min-height: 44px; }
+}
+
+/* visible-on popover --------------------------------------------------------------------------------- */
+.cdc-vis { display: flex; flex-direction: column; gap: 0.5rem; padding: 0.625rem 0.75rem 0.75rem; }
+.cdc-vis-title { font-size: var(--cc-text-xs); color: var(--cc-text-2); }
+.cdc-vis-row { display: flex; gap: 0.25rem; }
+.cdc-vis-btn {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.25rem;
+  width: 4.25rem;
+  padding: 0.4375rem 0.25rem 0.375rem;
+  border-radius: var(--cc-radius-md);
+  border: 1px solid var(--cc-line-2);
+  background: var(--cc-surface-2);
+  color: var(--cc-text-3);
+  font-size: 0.6875rem;
+  cursor: pointer;
+  transition: background-color var(--cc-dur-1), color var(--cc-dur-1), border-color var(--cc-dur-1);
+}
+.cdc-vis-btn svg { width: 1rem; height: 1rem; }
+.cdc-vis-btn:hover { border-color: var(--cc-line-3); color: var(--cc-text-1); }
+.cdc-vis-btn[aria-pressed="true"] { background: var(--cc-accent-bg); border-color: var(--cc-line-accent); color: var(--cc-accent-text); }
+.cdc-vis-btn:focus-visible { outline: none; box-shadow: var(--cc-focus-ring); }
+
+/* section chrome (§5.5) ---------------------------------------------------------------------------- */
+.cdc-sgrip {
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 22px;
+  border-radius: var(--cc-radius-sm);
+  border: 0;
+  background: transparent;
+  color: var(--cc-text-4);
+  cursor: grab;
+  touch-action: none;
+  transition: color var(--cc-dur-1), background-color var(--cc-dur-1);
+}
+.cdc-sgrip:hover,
+.cdc-sgrip[data-on="1"] { color: var(--cc-text-1); background: var(--cc-surface-2); }
+.cdc-sgrip:active { cursor: grabbing; }
+.cdc-sgrip:focus-visible,
+.cdc-smore:focus-visible { outline: none; box-shadow: var(--cc-focus-ring); }
+.cdc-sgrip svg { width: 14px; height: 14px; }
+.cdc-scount {
+  display: inline-flex;
+  align-items: center;
+  height: 18px;
+  padding: 0 6px;
+  border-radius: 9px;
+  background: var(--cc-surface-2);
+  box-shadow: 0 0 0 1px var(--cc-line-1);
+  font-size: 11px;
+  color: var(--cc-text-3);
+  white-space: nowrap;
+}
+.cdc-stab {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: 24px;
+  padding: 0 2px 0 0;
+  border-radius: 6px;
+  background: var(--cc-surface-3);
+  box-shadow: var(--cc-shadow-popover);
+  font-size: 11px;
+  color: var(--cc-text-2);
+  white-space: nowrap;
+  animation: cdc-in var(--cc-dur-1) linear;
+}
+.cdc-stab .cdc-sgrip { height: 24px; }
+.cdc-stab-label { max-width: 12rem; overflow: hidden; text-overflow: ellipsis; }
+.cdc-smore {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 22px;
+  border-radius: var(--cc-radius-sm);
+  border: 0;
+  background: var(--cc-surface-3);
+  box-shadow: 0 0 0 1px var(--cc-line-2);
+  color: var(--cc-text-2);
+  cursor: pointer;
+  animation: cdc-in var(--cc-dur-1) linear;
+}
+.cdc-stab .cdc-smore { box-shadow: none; background: transparent; }
+.cdc-smore:hover,
+.cdc-smore[aria-expanded="true"] { color: var(--cc-text-1); background: var(--cc-surface-2); }
+.cdc-smore svg { width: 14px; height: 14px; }
+.cdc-sname {
+  z-index: 3;
+  height: 26px;
+  padding: 0 8px;
+  border-radius: var(--cc-radius-sm);
+  border: 1px solid var(--cc-accent);
+  background: var(--cc-surface-1);
+  box-shadow: var(--cc-glow-accent);
+  color: var(--cc-text-1);
+  font: 600 13px/1 var(--cc-font-sans);
+  outline: none;
+}
+.cdc-sdel {
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 32px;
+  padding: 0 4px 0 10px;
+  border-radius: 7px;
+  background: var(--cc-surface-3);
+  box-shadow: var(--cc-shadow-popover), 0 0 0 1px var(--cc-crit-line);
+  font-size: var(--cc-text-xs);
+  color: var(--cc-text-1);
+  white-space: nowrap;
+  animation: cdc-in var(--cc-dur-1) linear;
+}
+.cdc-sdel > svg { width: 14px; height: 14px; color: var(--cc-crit-text); flex: none; }
+.cdc-sdel-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; margin-right: 4px; }
+.cdc-sins { height: 2px; background: var(--cc-accent); border-radius: 1px; }
+.cdc-sins > .cdc-tag { position: absolute; left: 50%; top: -9px; transform: translateX(-50%); }
+
+/* virtual anchor for a context menu at the pointer */
+.cdc-anchor { position: fixed; width: 1px; height: 1px; pointer-events: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  .cdc-chrome, .cdc-chrome *, .cdc-notice { animation: none !important; }
+}

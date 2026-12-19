@@ -294,7 +294,7 @@ At most 8 glass surfaces are visible at once. With `prefers-reduced-transparency
 | `2xl` | 2560–3839 | QHD, wall display | expanded | 24 | 18 px |
 | `3xl` | ≥ 3840 | 4K wall display | expanded | 24 | 27 px |
 
-Content always uses the full width (no `max-width`); exceptions: Settings forms (56 rem) and login (26 rem). Because of the root font size, 3840 × 2160 has the same arrangement as 2560 × 1440, only 1.5 times larger. This is intended: a 4K wall display is read from a distance.
+Content always uses the full width (no `max-width`); exceptions: Settings forms (56 rem), login (26 rem) and a Custom Dashboard whose layout width is *Constrained* (custom-dashboard.md §8.6). Because of the root font size, 3840 × 2160 has the same arrangement as 2560 × 1440, only 1.5 times larger. This is intended: a 4K wall display is read from a distance.
 
 ### 5.2 Status bar (always visible)
 
@@ -330,6 +330,7 @@ Glass, sticks below the status bar, padding 12 px / 8 px. Items 36 px high, radi
 | # | Area | Icon | Key | Group |
 |---|---|---|---|---|
 | 1 | Overview | `layout-dashboard` | `1` | Situation |
+| – | Custom Dashboard | `layout-template` | `D` | Situation (below Overview; a 6 px accent dot while a draft has unsaved changes) |
 | 2 | Hardware | `cpu` | `2` | System |
 | 3 | Network | `network` | `3` | |
 | 4 | Traffic | `activity` | `4` | |
@@ -350,7 +351,7 @@ Groups are separated only by a hairline, without a heading. Navigation names are
 - **Active:** surface `surface-2`, inner line `line-1`, text `text-1`, icon in accent, a 2 px accent stroke at the left sidebar edge.
 - **Collapsed (64 px):** icons only, centred, tooltip on the right with name and key, counter as a 16 px dot at the top right of the icon. Toggle with the button in the footer or `Ctrl+B`. The state is stored. Below 1440 px collapsed is the default.
 - **Footer:** tile "Data sources 21 / 26" with a segment bar (green = active, yellow = limited, hollow = not present), click → Settings › Data sources. Below it Settings.
-- **Mobile (< 1024):** bottom bar 56 px, glass, 5 items: Overview, Docker, Alerts (with counter), Logs, More. "More" opens a sheet from the bottom with all 13 areas as a three-column icon grid. Active item: a 24 px accent stroke at the top.
+- **Mobile (< 1024):** bottom bar 56 px, glass, 5 items: Overview, Docker, Alerts (with counter), Logs, More. "More" opens a sheet from the bottom with all 14 areas as a three-column icon grid (Custom Dashboard is the second entry). Active item: a 24 px accent stroke at the top.
 
 ### 5.4 Page header
 
@@ -358,7 +359,7 @@ Groups are separated only by a hairline, without a heading. Navigation names are
 
 ### 5.5 Wall-display and kiosk mode
 
-Start: button "Kiosk" in the page header, key `F`, or URL parameter `?kiosk=1` (for autostart on a wall display). End: `Esc` or `F`.
+Start: button "Kiosk" in the page header, key `F`, or URL parameter `?kiosk=1` (for autostart on a wall display). End: `Esc` or `F`. On Custom Dashboard pages `F` starts presentation mode instead, and `?kiosk=1` there redirects to presentation of the addressed or default dashboard (custom-dashboard.md §2.1, §2.2).
 
 - Sidebar and page header disappear. The status bar stays, without the search field.
 - Overview uses the layout profile "Wall" (its own storable layout per breakpoint, default see §8.3). At 2560 × 1440 and 3840 × 2160 the default layout fits on the screen without scrolling (17 grid rows).
@@ -711,7 +712,7 @@ Page header: anchor tabs "CPU · RAM · GPU · Sensors" (they jump; the page is 
 
 ### 7.5 Traffic
 
-Page header: interface selector, time range **1 h / 24 h / 7 d / 30 d**.
+Page header: interface selector, time range **1 h / 6 h / 24 h / 7 d / 30 d**.
 
 ```
 ┌ KEY FIGURES 16×2: total ↓ 184 GB │ total ↑ 21.4 GB │ peak ↓ 412 Mbit/s (Tue 21:14) │ peak ↑ │ Ø ↓ │ Ø ↑ ┐
@@ -1323,13 +1324,14 @@ Shortcuts do not act while an input field has focus. `?` shows the overview as a
 |---|---|
 | `Ctrl+K` (macOS `⌘K`) | command palette |
 | `1` … `9`, `0` | Overview, Hardware, Network, Traffic, Geo Map, Docker, VMs, Storage, Logs, Security |
+| `D` | Custom Dashboard |
 | `A` · `S` · `,` | Alerts · Services · Settings |
 | `/` | focus the page's search field |
 | `Ctrl+B` | collapse/expand the sidebar |
 | `[` · `]` | shorter · longer time range |
 | `P` | pause / resume live |
 | `T` | switch theme |
-| `F` | kiosk mode |
+| `F` | kiosk mode; on Custom Dashboard pages: present |
 | `E` | edit layout (Overview) |
 | `I` · `O` · `B` | Geo Map: inbound · outbound · both |
 | `J` / `K` or `↓` / `↑` | select a row in a table, log stream or list |
@@ -1355,7 +1357,7 @@ Focus: visible only with keyboard use (`:focus-visible`), a 2 px accent ring wit
 
 ### 10.5 Time-range synchronisation
 
-- The range in the page header applies to all charts of the page and is in the URL (`?t=24h`). It is remembered per area.
+- The range in the page header applies to all charts of the page and is in the URL (`?range=24h`). It is remembered per area.
 - Crosshair: all time series of a page are linked through `echarts.connect(group)`. Hovering in one chart shows the line and tooltip at the same time in all others.
 - Zoom: a range dragged in one chart zooms all linked charts of the page. A chip "16:02 – 16:14 ✕" appears in the page header to reset. Tables and lists of the page filter to the same range if they are time-related (Traffic, Geo Map, Logs).
 - A panel can unlink itself (choose a range in the panel header); it then shows a chain icon "unlinked" and no longer takes part in zoom and range changes.

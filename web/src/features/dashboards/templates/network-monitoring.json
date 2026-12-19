@@ -1,0 +1,263 @@
+{
+  "format": "ucc-dashboard",
+  "v": 1,
+  "exportedAt": "2026-12-19T00:00:00.000Z",
+  "app": {
+    "name": "Unraid Command Center",
+    "version": "template"
+  },
+  "name": "Network Monitoring",
+  "doc": {
+    "format": "ucc-dashboard",
+    "v": 1,
+    "range": "24h",
+    "autoArrange": true,
+    "cols": {
+      "desktop": 12,
+      "tablet": 8,
+      "mobile": 4
+    },
+    "design": {
+      "preset": "cyber-blue",
+      "base": "dark",
+      "roles": {
+        "background": "#050a18",
+        "panel": "#0b1428",
+        "border": "#1e2f55",
+        "text": "#e6eeff",
+        "primary": "#4da3ff",
+        "secondary": "#2ee6d6",
+        "accent": "#e879f9"
+      },
+      "pins": {
+        "--cc-text-2": "#a9b8da",
+        "--cc-text-3": "#7686ad"
+      },
+      "rasterDots": false,
+      "background": {
+        "kind": "gradient",
+        "from": "role:background",
+        "to": "#0a1430",
+        "angle": 165
+      },
+      "radius": 6,
+      "shadow": 2,
+      "borderWidth": 1,
+      "gap": 12,
+      "outer": 20,
+      "padding": "comfortable",
+      "font": "geist",
+      "numbers": "mono",
+      "sizeScale": 1,
+      "titleStyle": "micro",
+      "valueSize": "M",
+      "headerDensity": "normal",
+      "width": "full",
+      "maxWidth": 1440,
+      "align": "center",
+      "sectionSpacing": 20,
+      "sidebar": "normal",
+      "foldGuide": "off"
+    },
+    "presentation": {
+      "scale": "fit-screen",
+      "clock": "off",
+      "clockPos": "top-right"
+    },
+    "sections": [
+      {
+        "id": "s_000000000000000000000001",
+        "title": "Throughput",
+        "headerStyle": "rule",
+        "items": [
+          {
+            "kind": "widget",
+            "id": "w_000000000000000000000002",
+            "type": "net.down",
+            "title": null,
+            "settings": {}
+          },
+          {
+            "kind": "widget",
+            "id": "w_000000000000000000000003",
+            "type": "net.up",
+            "title": null,
+            "settings": {}
+          },
+          {
+            "kind": "widget",
+            "id": "w_000000000000000000000004",
+            "type": "net.conns",
+            "title": null,
+            "settings": {}
+          },
+          {
+            "kind": "widget",
+            "id": "w_000000000000000000000005",
+            "type": "net.errors",
+            "title": null,
+            "settings": {}
+          },
+          {
+            "kind": "widget",
+            "id": "w_000000000000000000000006",
+            "type": "net.history",
+            "title": null,
+            "settings": {
+              "totals": true
+            }
+          },
+          {
+            "kind": "widget",
+            "id": "w_000000000000000000000007",
+            "type": "net.distribution",
+            "title": null,
+            "settings": {
+              "by": "containers",
+              "entries": 8
+            }
+          }
+        ]
+      },
+      {
+        "id": "s_000000000000000000000008",
+        "title": "Connections",
+        "headerStyle": "rule",
+        "items": [
+          {
+            "kind": "widget",
+            "id": "w_000000000000000000000009",
+            "type": "net.ifaces",
+            "title": null,
+            "settings": {}
+          },
+          {
+            "kind": "widget",
+            "id": "w_00000000000000000000000a",
+            "type": "net.conns",
+            "title": null,
+            "variant": "table",
+            "settings": {
+              "scope": "external"
+            }
+          }
+        ]
+      },
+      {
+        "id": "s_00000000000000000000000b",
+        "title": "Origins",
+        "headerStyle": "rule",
+        "items": [
+          {
+            "kind": "widget",
+            "id": "w_00000000000000000000000c",
+            "type": "geo.map",
+            "title": null,
+            "variant": "compact",
+            "settings": {}
+          },
+          {
+            "kind": "widget",
+            "id": "w_00000000000000000000000d",
+            "type": "geo.incoming",
+            "title": null,
+            "settings": {}
+          },
+          {
+            "kind": "widget",
+            "id": "w_00000000000000000000000e",
+            "type": "geo.countries",
+            "title": null,
+            "variant": "top-3",
+            "settings": {}
+          },
+          {
+            "kind": "widget",
+            "id": "w_00000000000000000000000f",
+            "type": "geo.ips",
+            "title": null,
+            "settings": {}
+          }
+        ]
+      }
+    ],
+    "layouts": {
+      "desktop": {
+        "w_000000000000000000000002": {
+          "x": 0,
+          "y": 0,
+          "w": 3,
+          "h": 2
+        },
+        "w_000000000000000000000003": {
+          "x": 3,
+          "y": 0,
+          "w": 3,
+          "h": 2
+        },
+        "w_000000000000000000000004": {
+          "x": 6,
+          "y": 0,
+          "w": 3,
+          "h": 2
+        },
+        "w_000000000000000000000005": {
+          "x": 9,
+          "y": 0,
+          "w": 3,
+          "h": 2
+        },
+        "w_000000000000000000000006": {
+          "x": 0,
+          "y": 2,
+          "w": 8,
+          "h": 5
+        },
+        "w_000000000000000000000007": {
+          "x": 8,
+          "y": 2,
+          "w": 4,
+          "h": 5
+        },
+        "w_000000000000000000000009": {
+          "x": 0,
+          "y": 0,
+          "w": 6,
+          "h": 4
+        },
+        "w_00000000000000000000000a": {
+          "x": 6,
+          "y": 0,
+          "w": 6,
+          "h": 4
+        },
+        "w_00000000000000000000000c": {
+          "x": 0,
+          "y": 0,
+          "w": 6,
+          "h": 6
+        },
+        "w_00000000000000000000000d": {
+          "x": 6,
+          "y": 0,
+          "w": 3,
+          "h": 6
+        },
+        "w_00000000000000000000000e": {
+          "x": 9,
+          "y": 0,
+          "w": 3,
+          "h": 3
+        },
+        "w_00000000000000000000000f": {
+          "x": 9,
+          "y": 3,
+          "w": 3,
+          "h": 3
+        }
+      },
+      "tablet": null,
+      "mobile": null
+    }
+  }
+}

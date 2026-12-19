@@ -57,6 +57,7 @@ server/src/
   security/           security events and overview
   alerts/             rule engine, notification channels
   services/           availability checks, proxy hosts, DNS statistics, backup, schedules
+  dashboards/         Custom Dashboard storage, validation, image assets and REST routes
   api/                authentication, REST routes, WebSocket
   agent/              entry point of cc-agent
 ```
@@ -78,6 +79,7 @@ server/src/
 | `alert_rules`, `alerts` | rule overrides, alert history | 180 days |
 | `service_checks` | availability samples | 30 days |
 | `security_events`, `ports_seen`, `audit` | security observations, listening ports, audit log | 90 days |
+| `dashboards`, `dashboard_versions`, `dashboard_assets` | Custom Dashboards (saved document, draft, soft delete), the last saved versions, background images by hash | soft-deleted: 7 days · versions: last 10 · unreferenced images: 24 h |
 
 ## API
 
@@ -95,6 +97,7 @@ All endpoints except `/api/health`, `/api/auth/state`, `/api/auth/login`, `/api/
 | Security/Alerts | `GET /api/security` · `GET /api/alerts` · `POST /api/alerts/:id/ack\|archive` · `GET/PUT /api/alerts/rules` · `GET/PUT /api/channels` · `POST /api/channels/:id/test` |
 | Services | `GET /api/services?range=` · `GET /api/dns?range=` · `GET /api/backup` · `GET /api/schedules` · `GET /api/notifications` |
 | Settings | `GET/PUT /api/settings` · `GET/PUT /api/layout` · `GET /api/audit` |
+| Custom Dashboard | `/api/dashboards…`, see [Custom Dashboard › REST API](#rest-api) |
 
 **WebSocket** `/api/ws`: the client sends `{"sub": ["cpu", "mem", …]}` and receives `{"t": "batch", "items": [{"t": topic, "ts": …, "d": payload}]}` frames (bundled every 120 ms). Topics: `status`, `cpu`, `mem`, `membudget`, `sensors`, `gpu`, `power`, `net`, `conns`, `conns.summary`, `ping`, `diskio`, `storage`, `docker`, `vms`, `services`, `dns`, `alerts`, `notifications`; append-only topics: `logs`, `events`, `geo.live`, `alerts.new`, `security.event`. A server-side log filter can be set with `{"logFilter": {"cats": [...], "minSev": 2, "q": "text"}}`.
 
@@ -120,7 +123,141 @@ web/src/
   components/domain/ shared domain components (thread heatmap, RAM budget, disk row, alert card, log line)
   shell/           status bar, sidebar, command palette, layout, sign-in
   pages/           one directory per area
+  features/        larger features with their own module tree (features/dashboards: Custom Dashboard)
   styles/          design tokens (CSS variables) and component styles
 ```
 
 The visual language is specified in [design/design-system.md](design/design-system.md); tokens live in `web/src/styles/tokens.css`.
+
+## Custom Dashboard
+
+The user guide is [custom-dashboard.md](custom-dashboard.md); the binding design specification is [design/custom-dashboard.md](design/custom-dashboard.md). This section describes how the feature is built.
+
+### Modules
+
+```
+server/src/dashboards/
+  types.ts            server copy of the document contract (kept in sync with web model/types.ts by hand)
+  limits.ts           limits, per-route body limits, id formats, retention and upload quotas
+  validate.ts         validateDoc / validatePrefs: structure, types, ranges, lengths, colours, ids, limits
+  assets.ts           data-URL decoding, file-signature sniffing, image dimensions, sha256 storage
+  store.ts            per-user rows: create, draft, save, versions, soft delete, restore, prefs, purge
+  routes.ts           REST routes, each with its own body limit; audit entries for discrete actions
+
+web/src/features/dashboards/
+  model/              document types, ids, colours, presets, deriveTheme, defaults, normalisation
+                      (validate.ts), migrations, id remapping, Markdown tokenizer, curated icons
+  layout/             width scaling, compaction, Tablet/Mobile derivation, layout checks
+  templates/          the eight templates as JSON in the export format
+  presets.json        theme preset values (colour data lives in JSON/CSS, never in .ts files)
+  data/               shared data hooks: history, REST, sources, range resolution, throttling
+  widgets/            registry.ts, availability resolver, common building blocks, one folder per category
+  render/             DashboardRenderer, ThemeRoot, SectionView, GroupView, ItemsGrid, WidgetFrame
+  editor/             EditorPage, store (zustand) with ops/history/persistence/mirror/conflict,
+                      canvas/ (chrome layer), library/, properties/, toolbar/, layout/ (panels, Arrange view)
+  manage/             DashboardsPage (route), management screen, cards, blueprints, view mode,
+                      switcher, import review, import/export
+  present/            PresentationShell, control pill, rotation, root size, overlays
+  client.ts           typed REST client; summary.ts: shell summary store, 30 s poll, BroadcastChannel
+```
+
+`DashboardsPage` handles every `/dashboards` URL through query parameters (`d`, `mode=edit`, `present=1`, `rotate=1`, `view=all`, `range`), so switching dashboards or modes does not remount the page. The editor is a separate lazy chunk; view mode and presentation do not import the editor store (they read an open draft through `editorBridge.ts`).
+
+Changes outside the feature folder: the dark token block in `styles/tokens.css` also matches `[data-theme="dark"]`; `lib/chartTheme.ts` provides a scoped `ChartThemeProvider`; `lib/series.ts` gained the 6 h range and returns the per-bucket maximum; `shell/` has a non-persistent sidebar override, a `presenting` state, a nav badge slot and the shared wall-display hook `useWallDisplay`; `components/ui/` gained the editor primitives (Popover, Menu, Select, Slider, Stepper, ColorField, IconPicker, …), a modal registry and toast actions.
+
+### Data model (format `ucc-dashboard`, version 1)
+
+```
+DashboardDoc
+├── format: 'ucc-dashboard', v: 1
+├── range               default time range (1h | 6h | 24h | 7d | 30d)
+├── autoArrange         vertical compaction on/off
+├── cols                { desktop: 8|12|16|24, tablet: 6|8, mobile: 2|4 }
+├── design              preset, base (dark|light), 7 role colours, pins, raster dots, background
+│                       (solid | gradient | image asset reference), radius, shadow, border, gap, outer,
+│                       padding, font, numbers, sizeScale, titleStyle, valueSize, headerDensity,
+│                       width, maxWidth, align, sectionSpacing, sidebar, foldGuide
+├── presentation        scale, clock, clockPos
+├── sections[]          id, title, headerStyle, collapsible, collapsedByDefault, background, hiddenOn,
+│   └── items[]         widget: id, type, title, description, header, link, locked, variant, settings, appearance
+│                       group:  id, label, bracket, bracketColor, appearance, members[] (widgets only)
+└── layouts             desktop (always) · tablet | null · mobile | null (null = Auto)
+                        entries keyed by item id: x, y, w, h, hidden, isNew; members relative to their group
+```
+
+- Name and default flag are metadata, not part of the document. Metadata also carries `savedRev` (increases with each Save) and `draftRev` (increases with each stored draft; 0 = no draft).
+- Ids are a prefix (`d_`, `s_`, `w_`, `g_`) plus 24 hex characters from `crypto.getRandomValues`; `crypto.randomUUID` and `crypto.subtle` are not used because they do not exist over plain HTTP. Every copy (duplicate, paste, import, "save mine as a copy") creates new ids and remaps references.
+- Colours are stored as hex or `rgb()` (fixed) or as `role:<role>` / `series:<n>` references that follow the theme.
+- Widget settings are a free object whose keys and values are defined by the widget type's setting list; normalisation drops unknown or mistyped values.
+- Older documents are upgraded by `model/migrate.ts`; a file with a newer format version is rejected.
+
+### Storage
+
+| Table | Columns (abridged) | Notes |
+|---|---|---|
+| `dashboards` | `id`, `user_id`, `name`, `is_default`, `saved`, `saved_rev`, `saved_at`, `draft`, `draft_rev`, `draft_at`, `created`, `template`, `deleted_at`, `sort` | One row per dashboard and user. A partial unique index allows one default per user. Delete sets `deleted_at` (soft delete); rows are purged after 7 days |
+| `dashboard_versions` | `dashboard_id`, `rev`, `saved_at`, `doc`, `cause` | Written on every Save; the last 10 per dashboard are kept. `cause` is a code such as `before-reset-template` |
+| `dashboard_assets` | `hash`, `type`, `bytes`, `created` | Background images by sha256 of their bytes (JPEG, PNG, WebP). Unreferenced images older than 24 h are purged |
+| `settings` key `dashprefs.<userId>` | JSON | Rotation list and interval, own presets |
+
+The hourly maintenance job purges soft-deleted dashboards and unreferenced assets. Saving a draft that equals the saved version clears the draft.
+
+### REST API
+
+All routes require a session; write routes require the CSRF header. Every route scopes by the signed-in user.
+
+| Route | Body limit | Purpose |
+|---|---|---|
+| `GET /api/dashboards/summary` | – | id, name, default flag, draft flag and revisions of every dashboard (no documents); used by the shell and the 30 s revision poll |
+| `GET /api/dashboards` | – | All dashboards with metadata and saved documents |
+| `GET /api/dashboards/deleted` | – | Soft-deleted dashboards still restorable (metadata only) |
+| `POST /api/dashboards` | 256 KiB | Create (new, template, duplicate or import) with a client-generated id |
+| `GET /api/dashboards/:id` | – | Metadata, saved document and draft |
+| `PATCH /api/dashboards/:id` | 64 KiB | Rename, set as default |
+| `DELETE /api/dashboards/:id` · `POST /api/dashboards/:id/restore` | – | Soft delete · restore |
+| `PUT /api/dashboards/:id/draft` | 256 KiB | Store the draft; `409` when `baseDraftRev` no longer matches |
+| `DELETE /api/dashboards/:id/draft[?baseDraftRev=n]` | – | Discard the draft, optionally only if it is still revision `n` |
+| `POST /api/dashboards/:id/save` | 256 KiB | Save the document as the new saved version; `409` when `baseSavedRev` no longer matches |
+| `GET /api/dashboards/:id/versions` · `GET /api/dashboards/:id/versions/:vid` | – | Saved versions |
+| `GET/PUT /api/dashboards/prefs` | 64 KiB | Rotation and own presets |
+| `POST /api/dashboards/assets` | 192 KiB | Upload a processed background image (data URL, at most 128 KiB, 8192 px per side); quota 30 new images or 4 MiB per user and 24 h (`429`), 128 MiB in total (`507`) |
+| `GET /api/dashboards/assets/:hash` | – | Serve an image with the sniffed content type, `nosniff` and `Cache-Control: private, immutable` |
+
+Documents are validated on every write (`validateDoc`) and limited to 192 KiB after validation; a document that references a missing asset is rejected. Audit entries are written for save, delete, restore, import and set default; drafts are not audited.
+
+### Rendering and theme scoping
+
+One component, `DashboardRenderer`, renders a dashboard everywhere: editor canvas, Preview, view mode, presentation, version preview and the library preview (through `WidgetFrame`). Two flags control behaviour:
+
+| Where | `interactive` (tooltips, legends, zoom) | `navigable` (links, header arrow) |
+|---|---|---|
+| Editor canvas, library preview, version preview | off | off |
+| Preview | on | off |
+| View mode | on | on |
+| Presentation | on | off |
+
+- **Grid.** Each section is a react-grid-layout v3 `GridLayout` with a fixed column count per device; a group is one grid item that contains a nested grid. Free placement uses no compactor with collision prevention. Pointer maths go through `createScaledStrategy(z)` with the editor zoom.
+- **Widgets.** `widgets/registry.ts` collects the type definitions of all categories. A type defines its sizes, variants, settings, data sources and content component. `WidgetFrame` draws everything around the content: header, title rules, appearance, range pill, live dot, header arrow, availability states (checking skeleton, hatched unavailable block, error with retry), an error boundary per widget, and the critical glow in presentation.
+- **Availability.** `resolveAvailability` decides per widget instance: checking (until `/api/sources` has answered), available, limited, not available on this server, or not collected. It uses the source list and payload quality fields only; nothing is specific to one server.
+- **Theme.** `ThemeRoot` sets `data-theme` (the preset's dark or light base), `data-cd-preset` and the output of `deriveTheme(design)` as inline `--cc-*` values on the dashboard root. `deriveTheme` computes concrete `#rrggbb` / `rgb()` strings (never `var()` or `color-mix()`), because chart code parses them. Status, hatching and temperature tokens are never written. Alias tokens (map colours, popover and dialog shadows, focus ring) are re-declared on `.cd-root` so they resolve against the dashboard's values.
+- **Charts.** `ChartThemeProvider` reads the chart theme from its own host element with `getComputedStyle` and provides it through context; every dashboard root (and every widget with its own colours) has one, keyed by a debounced design revision. Two differently themed dashboards can therefore be mounted at once (rotation cross-fade). The app root has a default provider, so other pages are unchanged. Tooltips of dashboard content render into a portal inside the dashboard root and follow its theme; editor chrome, dialogs and toasts keep the app theme.
+- **Scale.** The editor zoom is a `transform: scale()` on the sheet (CSS `zoom` broke ECharts hit-testing). The size scale applies only in presentation, through a pixel root font size: `PresentationShell` sets `data-cd-present` and `--cd-root-px` on `<html>`, computed for Fit screen from the measured content height.
+- **Editor chrome** (outlines, handles, tags, action bar, marquee, guides, grid overlay) is a sibling layer outside the themed and scaled element, positioned from measured rectangles, so it keeps the app's colours and size.
+
+### Editor store, undo and autosave
+
+- A module-level zustand store (`editor/store.ts`) holds the document, selection, undo history and save state. It survives remounts of the route (language switch, sign-in page) and is cleared only on an explicit exit; it resets when a different user signs in.
+- All edits go through pure functions in `editor/ops.ts` that return the same object when nothing changes. Undo keeps immutable documents with structural sharing, at most 100 steps, and coalesces continuous input within 500 ms.
+- `editor/persistence.ts` stores the draft (`PUT …/draft`) 1.5 s after the last change, at the latest after 10 s, and on tab hide or close (`fetch` with `keepalive`, best effort). It never stores a draft while a Save runs, and serialises saves.
+- `editor/mirror.ts` writes the draft to `localStorage` (`ucc.cd.draft.<user>.<dashboard>`) when input rests, together with the revisions it is based on.
+- `editor/conflict.ts` decides on open and on every poll whether to load the server draft, store the local mirror, or show a conflict ("Changed elsewhere", "A draft from this browser differs"). Remote saves are detected by the 30 s summary poll and, in the same browser, at once through a `BroadcastChannel`.
+- The leave guard uses react-router's `useBlocker`; it ignores changes inside the editor URL (`present`, `range`).
+
+### Import security
+
+- The file (at most 384 KiB) is parsed in the browser and passed through `parseExportFile` → `migrate` → `normalizeDoc`. Every field is checked and normalised; unknown keys are dropped; prototype keys are ignored; unknown widget types are kept as placeholders.
+- All ids are regenerated and references remapped before anything is sent to the server.
+- User text is always rendered as text. Markdown is tokenised into React elements by a small hand-written parser; there is no `innerHTML` and no `dangerouslySetInnerHTML`. Links are allowed only for absolute `http:`, `https:` and `mailto:` addresses and open with `rel="noopener noreferrer"`. Chart tooltips are built as DOM nodes with `textContent`.
+- External image addresses are removed. An embedded image must be JPEG, PNG or WebP by file signature, at most 128 KiB, 8192 px per side and 16 megapixels by its header; it is decoded and re-encoded through the editor's image pipeline before it is uploaded as an asset.
+- Bidi-override and zero-width characters are stripped from names and single-line texts on both client and server.
+- The server validates the document again with its own validator and limits, independent of the client.

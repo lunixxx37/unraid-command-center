@@ -17,7 +17,13 @@ import { alerts } from './alerts';
 import { services } from './services';
 import { settings } from './settings';
 
+// Custom Dashboard: one dictionary file per module (cd-*.ts), picked up automatically.
+const cdFiles = import.meta.glob<Record<string, Record<string, string>>>('./cd-*.ts', { eager: true });
+const cd: Record<string, string> = Object.assign({}, ...Object.values(cdFiles).flatMap((m) => Object.values(m)));
+
 export const de: Record<string, string> = {
+  // cd first: existing area dictionaries win on shared keys
+  ...cd,
   ...common,
   ...shell,
   ...components,

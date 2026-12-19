@@ -1,0 +1,84 @@
+{
+  "$comment": "Theme presets of the Custom Dashboard (spec §8.3). Colour data lives here because check.mjs rejects hex literals in .ts files. inks: the two text inks of the base token sets (text-on-accent choice); shadowInk: shadow colour of each base set.",
+  "inks": { "dark": "#06090E", "light": "#FFFFFF" },
+  "shadowInk": { "dark": "#000000", "light": "#142846" },
+  "presets": [
+    {
+      "id": "midnight",
+      "name": "Midnight Dark",
+      "base": "dark",
+      "roles": { "background": "#090D13", "panel": "#0F151D", "border": "#1B232D", "text": "#E9EEF5", "primary": "#4FD8EB", "secondary": "#A78BFA", "accent": "#9FB3C8" },
+      "pins": { "--cc-text-2": "#AAB5C5", "--cc-text-3": "#7C899B" },
+      "background": { "kind": "solid" },
+      "radius": 10, "shadow": 1, "borderWidth": 1, "gap": 12, "outer": 20,
+      "padding": "comfortable", "font": "geist", "numbers": "mono", "sizeScale": 1,
+      "titleStyle": "micro", "valueSize": "M", "headerDensity": "normal", "rasterDots": true
+    },
+    {
+      "id": "cyber-blue",
+      "name": "Cyber Blue",
+      "base": "dark",
+      "roles": { "background": "#050A18", "panel": "#0B1428", "border": "#1E2F55", "text": "#E6EEFF", "primary": "#4DA3FF", "secondary": "#2EE6D6", "accent": "#E879F9" },
+      "pins": { "--cc-text-2": "#A9B8DA", "--cc-text-3": "#7686AD" },
+      "background": { "kind": "gradient", "from": "role:background", "to": "#0A1430", "angle": 165 },
+      "radius": 6, "shadow": 2, "borderWidth": 1, "gap": 12, "outer": 20,
+      "padding": "comfortable", "font": "geist", "numbers": "mono", "sizeScale": 1,
+      "titleStyle": "micro", "valueSize": "M", "headerDensity": "normal", "rasterDots": false
+    },
+    {
+      "id": "aurora",
+      "name": "Aurora",
+      "base": "dark",
+      "roles": { "background": "#07110F", "panel": "#0E1A1C", "border": "#1F3336", "text": "#E8F4F0", "primary": "#5EEAD4", "secondary": "#A78BFA", "accent": "#86EFAC" },
+      "pins": { "--cc-text-2": "#A8C0BA", "--cc-text-3": "#7A938D" },
+      "background": { "kind": "gradient", "from": "role:background", "to": "#0B1020", "angle": 135 },
+      "radius": 14, "shadow": 2, "borderWidth": 1, "gap": 16, "outer": 24,
+      "padding": "comfortable", "font": "geist", "numbers": "mono", "sizeScale": 1,
+      "titleStyle": "sentence", "valueSize": "M", "headerDensity": "normal", "rasterDots": false
+    },
+    {
+      "id": "minimal-dark",
+      "name": "Minimal Dark",
+      "base": "dark",
+      "roles": { "background": "#0B0B0C", "panel": "#0B0B0C", "border": "#232326", "text": "#EDEDED", "primary": "#D4D4D8", "secondary": "#8B8B92", "accent": "#4FD8EB" },
+      "pins": { "--cc-text-2": "#A6A6A8", "--cc-text-3": "#7B7B80" },
+      "background": { "kind": "solid" },
+      "radius": 4, "shadow": 0, "borderWidth": 1, "gap": 16, "outer": 24,
+      "padding": "comfortable", "font": "geist", "numbers": "mono", "sizeScale": 1,
+      "titleStyle": "micro", "valueSize": "M", "headerDensity": "normal", "rasterDots": false
+    },
+    {
+      "id": "high-contrast",
+      "name": "High Contrast",
+      "base": "dark",
+      "roles": { "background": "#000000", "panel": "#000000", "border": "#8C9BB0", "text": "#FFFFFF", "primary": "#5CE1FF", "secondary": "#C4B5FD", "accent": "#FF9DF5" },
+      "pins": { "--cc-text-2": "#F0F0F0", "--cc-text-3": "#C8D0DA" },
+      "background": { "kind": "solid" },
+      "radius": 4, "shadow": 0, "borderWidth": 2, "gap": 12, "outer": 20,
+      "padding": "comfortable", "font": "geist", "numbers": "mono", "sizeScale": 1.12,
+      "titleStyle": "micro", "valueSize": "M", "headerDensity": "normal", "rasterDots": false
+    },
+    {
+      "id": "clean-light",
+      "name": "Clean Light",
+      "base": "light",
+      "roles": { "background": "#F1F4F8", "panel": "#FFFFFF", "border": "#DCE2EA", "text": "#0E1621", "primary": "#0891B2", "secondary": "#7C5CE0", "accent": "#64748B" },
+      "pins": { "--cc-text-2": "#3C4959", "--cc-text-3": "#5D6A7C" },
+      "background": { "kind": "solid" },
+      "radius": 10, "shadow": 1, "borderWidth": 1, "gap": 12, "outer": 20,
+      "padding": "comfortable", "font": "geist", "numbers": "mono", "sizeScale": 1,
+      "titleStyle": "micro", "valueSize": "M", "headerDensity": "normal", "rasterDots": true
+    },
+    {
+      "id": "noc",
+      "name": "NOC Command Center",
+      "base": "dark",
+      "roles": { "background": "#020405", "panel": "#070B0E", "border": "#14282E", "text": "#E6F6F2", "primary": "#3FE0FF", "secondary": "#B9A5FF", "accent": "#C4F1FF" },
+      "pins": { "--cc-text-2": "#9FC0BC", "--cc-text-3": "#6E918D" },
+      "background": { "kind": "solid" },
+      "radius": 6, "shadow": 0, "borderWidth": 1, "gap": 12, "outer": 16,
+      "padding": "comfortable", "font": "geist", "numbers": "mono", "sizeScale": 1.25,
+      "titleStyle": "micro", "valueSize": "M", "headerDensity": "normal", "rasterDots": false
+    }
+  ]
+}

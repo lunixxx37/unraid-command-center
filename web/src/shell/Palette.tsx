@@ -3,11 +3,13 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router';
 import { create } from 'zustand';
-import { Search, Box, Monitor, HardDrive, CircleCheckBig, Sun, Maximize, Pause, RotateCw, type LucideIcon } from 'lucide-react';
+import { Search, Box, Monitor, HardDrive, CircleCheckBig, Sun, Maximize, Pause, RotateCw, LayoutTemplate, Plus, Presentation, type LucideIcon } from 'lucide-react';
 import { ALL_NAV } from './nav';
 import { getLatest, setPaused, useLiveMeta } from '@/lib/live';
 import { usePrefs, resolvedTheme } from '@/lib/prefs';
-import { Kbd } from '@/components/ui';
+import { Kbd, useModalRegistration } from '@/components/ui';
+import { useSummaryStore } from '@/features/dashboards/summary';
+import { requestPresentationFullscreen } from '@/features/dashboards/present/fullscreen';
 import type { Container, Vm, StorageData, ServiceState } from './types';
 import { t } from '@/i18n';
 
@@ -24,6 +26,8 @@ export function Palette() {
   const [sel, setSel] = useState(0);
   const input = useRef<HTMLInputElement>(null);
   const prefs = usePrefs();
+  // the palette is modal: dashboard key handlers (spec §5.7 rule 1) stay quiet while it is open
+  useModalRegistration(open);
   useEffect(() => {
     if (open) {
       setQ('');
@@ -46,6 +50,24 @@ export function Palette() {
     for (const v of getLatest<{ vms: Vm[] }>('vms')?.vms ?? []) out.push({ id: `v:${v.name}`, label: v.name, kind: 'VM', icon: Monitor, group: 'vms', run: close(() => nav(`/vms?vm=${encodeURIComponent(v.name)}`)) });
     for (const d of getLatest<StorageData>('storage')?.disks ?? []) out.push({ id: `d:${d.name}`, label: `${d.name} · ${d.model}`, kind: t('Disk'), icon: HardDrive, group: 'disks', run: close(() => nav(`/storage?disk=${d.name}`)) });
     for (const s of getLatest<{ services: ServiceState[] }>('services')?.services ?? []) out.push({ id: `s:${s.id}`, label: s.name, kind: t('Service'), icon: CircleCheckBig, group: 'services', run: close(() => nav(`/services?s=${encodeURIComponent(s.id)}`)) });
+    // Custom Dashboard (spec §2.1): one entry per dashboard, "New dashboard" and "Present <default dashboard>"
+    const dashboards = useSummaryStore.getState().items ?? [];
+    for (const d of dashboards) out.push({ id: `db:${d.id}`, label: t('Dashboard · {name}', { name: d.name }), kind: t('Dashboard'), icon: LayoutTemplate, group: 'dashboards', run: close(() => nav(`/dashboards?d=${encodeURIComponent(d.id)}`)) });
+    out.push({ id: 'a:dash-new', label: t('New dashboard'), kind: t('Action'), icon: Plus, group: 'actions', run: close(() => nav('/dashboards?view=all', { state: { focusTemplates: true } })) });
+    const def = dashboards.find((d) => d.isDefault) ?? dashboards[0];
+    if (def)
+      out.push({
+        id: 'a:dash-present',
+        label: t('Present {name}', { name: def.name }),
+        kind: t('Action'),
+        icon: Presentation,
+        group: 'actions',
+        // fullscreen needs the user gesture of this click / Enter: request it before the URL changes (§10.1)
+        run: close(() => {
+          requestPresentationFullscreen();
+          nav(`/dashboards?d=${encodeURIComponent(def.id)}&present=1`);
+        }),
+      });
     out.push({ id: 'a:theme', label: t('Toggle theme'), kind: t('Action'), icon: Sun, keys: 'T', group: 'actions', run: close(() => prefs.set({ theme: resolvedTheme() === 'dark' ? 'light' : 'dark' })) });
     out.push({ id: 'a:kiosk', label: t('Kiosk mode'), kind: t('Action'), icon: Maximize, keys: 'F', group: 'actions', run: close(() => prefs.set({ kiosk: true })) });
     out.push({ id: 'a:pause', label: useLiveMeta.getState().state === 'paused' ? t('Resume live updates') : t('Pause live updates'), kind: t('Action'), icon: Pause, keys: 'P', group: 'actions', run: close(() => setPaused(useLiveMeta.getState().state !== 'paused')) });

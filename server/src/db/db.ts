@@ -40,6 +40,15 @@ const SCHEMA = [
   `CREATE TABLE IF NOT EXISTS audit (id INTEGER PRIMARY KEY, ts INTEGER NOT NULL, user TEXT, ip TEXT, action TEXT NOT NULL, target TEXT, result TEXT)`,
   `CREATE TABLE IF NOT EXISTS ports_seen (proto TEXT NOT NULL, port INTEGER NOT NULL, owner TEXT, first INTEGER NOT NULL, last INTEGER NOT NULL, PRIMARY KEY (proto, port)) WITHOUT ROWID`,
   `CREATE TABLE IF NOT EXISTS uptime_marks (ts INTEGER PRIMARY KEY, boot INTEGER)`,
+  // Custom Dashboards (server/src/dashboards): per user, saved + draft document, soft delete, last 10 versions, image assets by sha256
+  `CREATE TABLE IF NOT EXISTS dashboards (id TEXT PRIMARY KEY, user_id INTEGER NOT NULL, name TEXT NOT NULL, is_default INTEGER NOT NULL DEFAULT 0, saved TEXT NOT NULL, saved_rev INTEGER NOT NULL DEFAULT 1, saved_at INTEGER NOT NULL, draft TEXT, draft_rev INTEGER NOT NULL DEFAULT 0, draft_at INTEGER, created INTEGER NOT NULL, template TEXT, deleted_at INTEGER, sort INTEGER NOT NULL DEFAULT 0)`,
+  `CREATE INDEX IF NOT EXISTS dashboards_user ON dashboards(user_id, deleted_at, sort)`,
+  `CREATE UNIQUE INDEX IF NOT EXISTS dashboards_one_default ON dashboards(user_id) WHERE is_default=1`,
+  `CREATE INDEX IF NOT EXISTS dashboards_deleted ON dashboards(deleted_at) WHERE deleted_at IS NOT NULL`,
+  `CREATE TABLE IF NOT EXISTS dashboard_versions (id INTEGER PRIMARY KEY, dashboard_id TEXT NOT NULL, rev INTEGER NOT NULL, saved_at INTEGER NOT NULL, doc TEXT NOT NULL, cause TEXT)`,
+  `CREATE INDEX IF NOT EXISTS dashboard_versions_dash ON dashboard_versions(dashboard_id, id)`,
+  `CREATE TABLE IF NOT EXISTS dashboard_assets (hash TEXT PRIMARY KEY, type TEXT NOT NULL, bytes BLOB NOT NULL, created INTEGER NOT NULL)`,
+  `CREATE INDEX IF NOT EXISTS dashboard_assets_created ON dashboard_assets(created)`,
 ];
 
 export function openDb(): DatabaseSync {

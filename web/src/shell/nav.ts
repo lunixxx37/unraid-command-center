@@ -1,10 +1,12 @@
-import { LayoutDashboard, Cpu, Network, Activity, Globe, Box, Monitor, HardDrive, ScrollText, Shield, Bell, CircleCheckBig, SlidersHorizontal, type LucideIcon } from 'lucide-react';
+import { LayoutDashboard, LayoutTemplate, Cpu, Network, Activity, Globe, Box, Monitor, HardDrive, ScrollText, Shield, Bell, CircleCheckBig, SlidersHorizontal, type LucideIcon } from 'lucide-react';
 
+/** Navigation entry. Dynamic badges (e.g. the unsaved-draft dot) come from shellStore.navBadges[path]. */
 export interface NavItem { path: string; label: string; icon: LucideIcon; key: string; group: number }
 
 /** Order and shortcut keys as in DESIGN §5.3 / §10.3. */
 export const NAV: NavItem[] = [
   { path: '/', label: 'Overview', icon: LayoutDashboard, key: '1', group: 0 },
+  { path: '/dashboards', label: 'Custom Dashboard', icon: LayoutTemplate, key: 'd', group: 0 },
   { path: '/hardware', label: 'Hardware', icon: Cpu, key: '2', group: 1 },
   { path: '/network', label: 'Network', icon: Network, key: '3', group: 1 },
   { path: '/traffic', label: 'Traffic', icon: Activity, key: '4', group: 1 },

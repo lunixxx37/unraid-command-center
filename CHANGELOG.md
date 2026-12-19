@@ -5,6 +5,50 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.2.0] – 2026-12-19
+
+### Added
+
+- **Custom Dashboard** (beta): build your own dashboards in a visual editor. Sidebar entry below Overview, key `D`. Guide: [docs/custom-dashboard.md](docs/custom-dashboard.md).
+  - 51 widgets in eight categories (System, GPU, Storage, Network, Geo & Security, Docker, Logs & Events, General), each with variants and its own data, visualization and appearance settings. Widgets without a data source on the server stay visible with a hatched "unavailable" state and a reason.
+  - Seven templates plus a blank dashboard: Main Overview, Network Monitoring, Hardware Monitoring, Security Dashboard, Docker Overview, Minimal Dashboard, Full Screen NOC Dashboard.
+  - Editor with widget library (search, categories, live preview, "available on this server only"), a canvas with the real live widgets, sections, groups, an Outline tree, multi-selection, copy/paste, align tools and a properties panel. Every operation has a keyboard path.
+  - Separate Desktop, Tablet and Mobile layouts; Tablet and Mobile are derived automatically until customised; layout checks; an Arrange view for phones.
+  - Design mode with seven theme presets (Midnight Dark, Cyber Blue, Aurora, Minimal Dark, High Contrast, Clean Light, NOC Command Center), colour roles with contrast check, style and layout settings, gradient or image backgrounds (processed in the browser, at most 128 KiB, stored as a same-origin asset) and own presets.
+  - Autosaved drafts with a local browser mirror; viewers see the saved version until Save. Undo/redo (100 steps), the last 10 saved versions with preview and restore, conflict handling between tabs and devices, a leave guard.
+  - Presentation mode for wall displays: no app chrome, fullscreen, rotation through several dashboards, progress line, clock overlay, Fit-screen scaling, burn-in protection, critical alert banner and glow, wake lock (HTTPS only).
+  - JSON export and import with an inline review (errors, warnings, adjustments, checks against this server). Imported files are treated as data only; ids are regenerated, links are restricted to http, https and mailto, images are re-encoded and size-checked.
+  - Management screen with blueprint thumbnails, list view, search, duplicate, set default, and "Recently deleted" (restore within 7 days).
+  - Command palette entries per dashboard, "New dashboard" and "Present <default>".
+- Server: `/api/dashboards` routes with per-route body limits, soft delete, versions, image assets with upload quotas, and the tables `dashboards`, `dashboard_versions` and `dashboard_assets`.
+- Web unit tests with Vitest (`npm test` in `web/`).
+
+### Changed
+
+- The 6 h range is available everywhere ranges are offered (`1 h · 6 h · 24 h · 7 d · 30 d`), including the **Traffic** page with its totals and resolution footer.
+- The chart theme is scoped: charts, sparklines, the world map and stacked bars read their colours from the nearest themed element instead of the page root. Other pages look unchanged.
+- History requests also return the maximum per bucket, used for peak lines and peak values.
+- Kiosk mode's pointer hiding, burn-in shift and wake lock moved into a shared wall-display hook used by kiosk mode and presentation mode. The burn-in offset is now reset when kiosk mode ends.
+- The help dialog lists `D` and explains that `F` starts presentation mode on Custom Dashboard pages; on those pages `?kiosk=1` redirects to presentation.
+- The world map accepts an option to hide location labels.
+- Toasts are not shown while a dashboard is presented.
+
+### Fixed
+
+- Chart tooltips on app pages are built as DOM nodes; series names (for example VM and container names) can no longer inject markup.
+- A wake lock that was granted after kiosk mode had ended is released.
+
+### Known issues
+
+- VRAM Usage, GPU Power Consumption and GPU Fan Speed are not collected yet and show the unavailable state on every server.
+- Widgets cannot be dragged between sections; use "Move to section…", cut and paste, or the Outline.
+- The size scale of a dashboard applies in presentation mode only; the editor and view mode render at 100 %.
+- Touch editing is basic and has had little testing on real touch devices.
+- Dashboards cannot be shared between users of one installation (use export and import). Background images are stored by content and are not tied to an owner.
+- Local draft mirrors are not removed at sign-out; they expire when the editor opens.
+- Charts have no "Show as table" view yet.
+- The Custom Dashboard has been tested on one Unraid 7.3 server with an Intel CPU and integrated GPU.
+
 ## [0.1.0] – 2026-12-18
 
 First public beta.
@@ -33,5 +77,6 @@ First public beta.
 - Per-share disk usage, alert muting and deleting custom rules are not implemented.
 - Containers on the host network cannot be separated from host traffic.
 
-[Unreleased]: https://github.com/lunixxx37/unraid-command-center/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/lunixxx37/unraid-command-center/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/lunixxx37/unraid-command-center/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/lunixxx37/unraid-command-center/releases/tag/v0.1.0

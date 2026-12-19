@@ -1,0 +1,184 @@
+{
+  "format": "ucc-dashboard",
+  "v": 1,
+  "exportedAt": "2026-12-19T00:00:00.000Z",
+  "app": {
+    "name": "Unraid Command Center",
+    "version": "template"
+  },
+  "name": "Minimal Dashboard",
+  "doc": {
+    "format": "ucc-dashboard",
+    "v": 1,
+    "range": "24h",
+    "autoArrange": true,
+    "cols": {
+      "desktop": 12,
+      "tablet": 8,
+      "mobile": 4
+    },
+    "design": {
+      "preset": "minimal-dark",
+      "base": "dark",
+      "roles": {
+        "background": "#0b0b0c",
+        "panel": "#0b0b0c",
+        "border": "#232326",
+        "text": "#ededed",
+        "primary": "#d4d4d8",
+        "secondary": "#8b8b92",
+        "accent": "#4fd8eb"
+      },
+      "pins": {
+        "--cc-text-2": "#a6a6a8",
+        "--cc-text-3": "#7b7b80"
+      },
+      "rasterDots": false,
+      "background": {
+        "kind": "solid"
+      },
+      "radius": 4,
+      "shadow": 0,
+      "borderWidth": 1,
+      "gap": 16,
+      "outer": 24,
+      "padding": "comfortable",
+      "font": "geist",
+      "numbers": "mono",
+      "sizeScale": 1,
+      "titleStyle": "micro",
+      "valueSize": "M",
+      "headerDensity": "normal",
+      "width": "full",
+      "maxWidth": 1440,
+      "align": "center",
+      "sectionSpacing": 20,
+      "sidebar": "normal",
+      "foldGuide": "off"
+    },
+    "presentation": {
+      "scale": "fit-screen",
+      "clock": "off",
+      "clockPos": "top-right"
+    },
+    "sections": [
+      {
+        "id": "s_000000000000000000000001",
+        "title": null,
+        "headerStyle": "hidden",
+        "items": [
+          {
+            "kind": "widget",
+            "id": "w_000000000000000000000002",
+            "type": "gen.clock",
+            "title": null,
+            "header": "compact",
+            "variant": "with-date",
+            "settings": {}
+          },
+          {
+            "kind": "widget",
+            "id": "w_000000000000000000000003",
+            "type": "sys.cpu",
+            "title": null,
+            "header": "compact",
+            "settings": {}
+          },
+          {
+            "kind": "widget",
+            "id": "w_000000000000000000000004",
+            "type": "sys.ram",
+            "title": null,
+            "header": "compact",
+            "settings": {}
+          },
+          {
+            "kind": "widget",
+            "id": "w_000000000000000000000005",
+            "type": "net.throughput",
+            "title": null,
+            "header": "compact",
+            "settings": {}
+          },
+          {
+            "kind": "widget",
+            "id": "w_000000000000000000000006",
+            "type": "sto.overview",
+            "title": null,
+            "header": "compact",
+            "variant": "capacity-stat",
+            "settings": {}
+          },
+          {
+            "kind": "widget",
+            "id": "w_000000000000000000000007",
+            "type": "dkr.overview",
+            "title": null,
+            "header": "compact",
+            "variant": "count-only",
+            "settings": {}
+          },
+          {
+            "kind": "widget",
+            "id": "w_000000000000000000000008",
+            "type": "gen.status",
+            "title": null,
+            "header": "compact",
+            "variant": "tile",
+            "settings": {
+              "subject": "system"
+            }
+          }
+        ]
+      }
+    ],
+    "layouts": {
+      "desktop": {
+        "w_000000000000000000000002": {
+          "x": 0,
+          "y": 0,
+          "w": 4,
+          "h": 2
+        },
+        "w_000000000000000000000003": {
+          "x": 4,
+          "y": 0,
+          "w": 2,
+          "h": 2
+        },
+        "w_000000000000000000000004": {
+          "x": 6,
+          "y": 0,
+          "w": 2,
+          "h": 2
+        },
+        "w_000000000000000000000005": {
+          "x": 8,
+          "y": 0,
+          "w": 4,
+          "h": 2
+        },
+        "w_000000000000000000000006": {
+          "x": 0,
+          "y": 2,
+          "w": 4,
+          "h": 2
+        },
+        "w_000000000000000000000007": {
+          "x": 4,
+          "y": 2,
+          "w": 4,
+          "h": 2
+        },
+        "w_000000000000000000000008": {
+          "x": 8,
+          "y": 2,
+          "w": 4,
+          "h": 2
+        }
+      },
+      "tablet": null,
+      "mobile": null
+    }
+  }
+}

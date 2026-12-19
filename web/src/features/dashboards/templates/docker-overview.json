@@ -1,0 +1,205 @@
+{
+  "format": "ucc-dashboard",
+  "v": 1,
+  "exportedAt": "2026-12-19T00:00:00.000Z",
+  "app": {
+    "name": "Unraid Command Center",
+    "version": "template"
+  },
+  "name": "Docker Overview",
+  "doc": {
+    "format": "ucc-dashboard",
+    "v": 1,
+    "range": "6h",
+    "autoArrange": true,
+    "cols": {
+      "desktop": 12,
+      "tablet": 8,
+      "mobile": 4
+    },
+    "design": {
+      "preset": "midnight",
+      "base": "dark",
+      "roles": {
+        "background": "#090d13",
+        "panel": "#0f151d",
+        "border": "#1b232d",
+        "text": "#e9eef5",
+        "primary": "#4fd8eb",
+        "secondary": "#a78bfa",
+        "accent": "#9fb3c8"
+      },
+      "pins": {
+        "--cc-text-2": "#aab5c5",
+        "--cc-text-3": "#7c899b"
+      },
+      "rasterDots": true,
+      "background": {
+        "kind": "solid"
+      },
+      "radius": 10,
+      "shadow": 1,
+      "borderWidth": 1,
+      "gap": 12,
+      "outer": 20,
+      "padding": "comfortable",
+      "font": "geist",
+      "numbers": "mono",
+      "sizeScale": 1,
+      "titleStyle": "micro",
+      "valueSize": "M",
+      "headerDensity": "normal",
+      "width": "full",
+      "maxWidth": 1440,
+      "align": "center",
+      "sectionSpacing": 20,
+      "sidebar": "normal",
+      "foldGuide": "off"
+    },
+    "presentation": {
+      "scale": "fit-screen",
+      "clock": "off",
+      "clockPos": "top-right"
+    },
+    "sections": [
+      {
+        "id": "s_000000000000000000000001",
+        "title": null,
+        "headerStyle": "hidden",
+        "items": [
+          {
+            "kind": "widget",
+            "id": "w_000000000000000000000002",
+            "type": "dkr.overview",
+            "title": null,
+            "settings": {}
+          },
+          {
+            "kind": "widget",
+            "id": "w_000000000000000000000003",
+            "type": "dkr.status",
+            "title": null,
+            "variant": "problems-only",
+            "settings": {}
+          },
+          {
+            "kind": "widget",
+            "id": "w_000000000000000000000004",
+            "type": "sys.cpu",
+            "title": null,
+            "settings": {}
+          },
+          {
+            "kind": "widget",
+            "id": "w_000000000000000000000005",
+            "type": "sys.ram",
+            "title": null,
+            "settings": {}
+          },
+          {
+            "kind": "widget",
+            "id": "w_000000000000000000000006",
+            "type": "dkr.cpu",
+            "title": null,
+            "variant": "lines-top-5",
+            "settings": {}
+          },
+          {
+            "kind": "widget",
+            "id": "w_000000000000000000000007",
+            "type": "dkr.ram",
+            "title": null,
+            "settings": {}
+          },
+          {
+            "kind": "widget",
+            "id": "w_000000000000000000000008",
+            "type": "dkr.net",
+            "title": null,
+            "settings": {}
+          },
+          {
+            "kind": "widget",
+            "id": "w_000000000000000000000009",
+            "type": "dkr.running",
+            "title": null,
+            "settings": {
+              "sort": "cpu"
+            }
+          },
+          {
+            "kind": "widget",
+            "id": "w_00000000000000000000000a",
+            "type": "log.events",
+            "title": null,
+            "settings": {
+              "kinds": [
+                "containers"
+              ]
+            }
+          }
+        ]
+      }
+    ],
+    "layouts": {
+      "desktop": {
+        "w_000000000000000000000002": {
+          "x": 0,
+          "y": 0,
+          "w": 3,
+          "h": 2
+        },
+        "w_000000000000000000000003": {
+          "x": 3,
+          "y": 0,
+          "w": 3,
+          "h": 2
+        },
+        "w_000000000000000000000004": {
+          "x": 6,
+          "y": 0,
+          "w": 3,
+          "h": 2
+        },
+        "w_000000000000000000000005": {
+          "x": 9,
+          "y": 0,
+          "w": 3,
+          "h": 2
+        },
+        "w_000000000000000000000006": {
+          "x": 0,
+          "y": 2,
+          "w": 6,
+          "h": 4
+        },
+        "w_000000000000000000000007": {
+          "x": 6,
+          "y": 2,
+          "w": 6,
+          "h": 4
+        },
+        "w_000000000000000000000008": {
+          "x": 0,
+          "y": 6,
+          "w": 4,
+          "h": 4
+        },
+        "w_000000000000000000000009": {
+          "x": 4,
+          "y": 6,
+          "w": 4,
+          "h": 4
+        },
+        "w_00000000000000000000000a": {
+          "x": 8,
+          "y": 6,
+          "w": 4,
+          "h": 4
+        }
+      },
+      "tablet": null,
+      "mobile": null
+    }
+  }
+}

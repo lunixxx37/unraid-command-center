@@ -8,8 +8,10 @@
      @import "./design-tokens.css";
 
    Structure:
-     1. :root                → dark (default)
-     2. [data-theme="light"] → light
+     1. :root, [data-theme="dark"] → dark (default)
+     2. [data-theme="light"]       → light
+        Both sets can be selected on a subtree (Custom Dashboard root). Rules
+        written as html[data-theme=…] keep referring to the app theme.
      3. Density, wall display, reduced motion
      4. @theme inline        → mapping to Tailwind v4 utilities
      5. Base utilities (hatching, measuring grid, figures)
@@ -18,7 +20,7 @@
    Tailwind default colours (slate-800 etc.) in component code.
    ========================================================================== */
 
-:root {
+:root, [data-theme="dark"] {
   color-scheme: dark;
 
   /* ---- 1.1 Background layers (deep to high) --------------------------- */
@@ -334,7 +336,7 @@
    ========================================================================== */
 
 /* Density "compact" (Settings → Appearance). Default = "comfortable" (values from :root). */
-[data-density="compact"] {
+[data-density="compact"], [data-density="compact"] [data-theme] {
   --cc-gap: 0.5rem;
   --cc-panel-pad: 0.75rem;
   --cc-panel-head-h: 2.25rem;
@@ -362,24 +364,24 @@ html[data-kiosk-scale="150"] { font-size: 24px; }
 
 /* Reduced motion: operating-system preference or switch in Settings */
 @media (prefers-reduced-motion: reduce) {
-  :root:not([data-motion="full"]) {
+  :root:not([data-motion="full"]), :root:not([data-motion="full"]) [data-theme] {
     --cc-dur-1: 0ms; --cc-dur-2: 0ms; --cc-dur-3: 0ms; --cc-dur-4: 0ms;
     --cc-dur-value: 0ms; --cc-stagger: 0ms;
   }
 }
-[data-motion="reduced"] {
+[data-motion="reduced"], [data-motion="reduced"] [data-theme] {
   --cc-dur-1: 0ms; --cc-dur-2: 0ms; --cc-dur-3: 0ms; --cc-dur-4: 0ms;
   --cc-dur-value: 0ms; --cc-stagger: 0ms;
 }
 /* Switch glass off (Settings "Reduce transparency" or operating system) */
-[data-glass="off"] { --cc-glass: var(--cc-surface-1); --cc-glass-strong: var(--cc-surface-1); --cc-blur: 0px; --cc-blur-strong: 0px; }
+[data-glass="off"], [data-glass="off"] [data-theme] { --cc-glass: var(--cc-surface-1); --cc-glass-strong: var(--cc-surface-1); --cc-blur: 0px; --cc-blur-strong: 0px; }
 @media (prefers-reduced-transparency: reduce) {
-  :root { --cc-glass: var(--cc-surface-1); --cc-glass-strong: var(--cc-surface-1); --cc-blur: 0px; --cc-blur-strong: 0px; }
+  :root, [data-theme] { --cc-glass: var(--cc-surface-1); --cc-glass-strong: var(--cc-surface-1); --cc-blur: 0px; --cc-blur-strong: 0px; }
 }
 
 /* More contrast on request of the operating system */
 @media (prefers-contrast: more) {
-  :root { --cc-line-1: rgb(150 175 210 / 0.15); --cc-line-2: rgb(150 175 210 / 0.26); --cc-text-3: #aab5c5; }
+  :root, [data-theme="dark"] { --cc-line-1: rgb(150 175 210 / 0.15); --cc-line-2: rgb(150 175 210 / 0.26); --cc-text-3: #aab5c5; }
   [data-theme="light"] { --cc-line-1: rgb(20 40 70 / 0.15); --cc-line-2: rgb(20 40 70 / 0.28); --cc-text-3: #3c4959; }
 }
 

@@ -1,11 +1,12 @@
 // Sidebar (DESIGN §5.3) and mobile bottom bar.
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { NavLink, useLocation, useNavigate } from 'react-router';
 import { PanelLeftClose, PanelLeftOpen, MoreHorizontal, X } from 'lucide-react';
 import { NAV, SETTINGS_NAV, ALL_NAV, type NavItem } from './nav';
 import { useTopic } from '@/lib/live';
 import { useApi } from '@/lib/hooks';
 import { usePrefs } from '@/lib/prefs';
+import { useShell } from './shellStore';
 import { Tip, Count } from '@/components/ui';
 import type { StatusBar } from './types';
 import { t } from '@/i18n';
@@ -19,8 +20,24 @@ function AlertCount({ collapsed }: { collapsed: boolean }) {
   return collapsed ? <span className="absolute right-2 top-1.5 size-2 rounded-full" style={{ background: `var(--cc-${tone})` }} /> : <Count n={n} tone={tone} />;
 }
 
+/** Badge slot of a nav entry (Custom Dashboard spec §2.1): a 6 px accent dot, e.g. "unsaved draft". */
+function useNavBadge(path: string) {
+  const badge = useShell((s) => s.navBadges[path] ?? null);
+  const tip = useShell((s) => s.navBadgeTips[path]);
+  return { badge, tip: badge ? tip || t('Unsaved draft') : undefined };
+}
+
+function BadgeDot({ tip, className = '' }: { tip: string; className?: string }) {
+  return (
+    <span className={`size-1.5 flex-none rounded-full bg-accent ${className}`}>
+      <span className="sr-only">{tip}</span>
+    </span>
+  );
+}
+
 function Item({ it, collapsed }: { it: NavItem; collapsed: boolean }) {
   const Icon = it.icon;
+  const { badge, tip } = useNavBadge(it.path);
   const link = (
     <NavLink
       to={it.path}
@@ -34,12 +51,13 @@ function Item({ it, collapsed }: { it: NavItem; collapsed: boolean }) {
           {isActive && <span className="absolute -left-3 top-1.5 bottom-1.5 w-0.5 rounded-full bg-accent" />}
           <Icon className="size-[1.125rem]" style={{ color: isActive ? 'var(--cc-accent)' : undefined }} />
           {!collapsed && <span className="flex-1 truncate">{it.label}</span>}
+          {badge === 'dot' && tip && (collapsed ? <BadgeDot tip={tip} className="absolute right-2 top-1.5" /> : <Tip content={tip}><span className="flex p-1"><BadgeDot tip={tip} /></span></Tip>)}
           {it.path === '/alerts' ? <AlertCount collapsed={collapsed} /> : !collapsed && <span className="num text-2xs text-fg-4">{it.key.toUpperCase()}</span>}
         </>
       )}
     </NavLink>
   );
-  return collapsed ? <Tip content={`${it.label} · ${it.key.toUpperCase()}`} placement="right">{link}</Tip> : link;
+  return collapsed ? <Tip content={`${it.label} · ${it.key.toUpperCase()}${tip ? ` · ${tip}` : ''}`} placement="right">{link}</Tip> : link;
 }
 
 function SourcesTile({ collapsed }: { collapsed: boolean }) {
@@ -79,12 +97,47 @@ export function Sidebar({ collapsed }: { collapsed: boolean }) {
       <div className="border-t border-line-1 pt-2">
         <SourcesTile collapsed={collapsed} />
         <Item it={SETTINGS_NAV} collapsed={collapsed} />
-        <button className={`mt-1 flex h-8 w-full items-center gap-3 rounded-[var(--cc-radius-md)] px-2.5 text-sm text-fg-3 hover:bg-surface-2 hover:text-fg-1 ${collapsed ? 'justify-center' : ''}`} onClick={() => set({ sidebarCollapsed: !collapsed })} aria-label={collapsed ? t('Expand sidebar') : t('Collapse sidebar')}>
+        <button className={`mt-1 flex h-8 w-full items-center gap-3 rounded-[var(--cc-radius-md)] px-2.5 text-sm text-fg-3 hover:bg-surface-2 hover:text-fg-1 ${collapsed ? 'justify-center' : ''}`} onClick={() => {
+            // like Ctrl+B: a dashboard's sidebar override is handled first and never touches the stored preference
+            if (!useShell.getState().toggleSidebarOverride()) set({ sidebarCollapsed: !collapsed });
+          }} aria-label={collapsed ? t('Expand sidebar') : t('Collapse sidebar')}>
           {collapsed ? <PanelLeftOpen className="size-4" /> : <PanelLeftClose className="size-4" />}
           {!collapsed && <span>{t('Collapse')}</span>}
         </button>
       </div>
     </nav>
+  );
+}
+
+/**
+ * Sidebar override "Hidden" (Custom Dashboard spec §4): no sidebar in the flow; a 4 px strip at the left
+ * edge shows it as an overlay while the pointer is over it.
+ */
+export function HiddenSidebar() {
+  const [open, setOpen] = useState(false);
+  const loc = useLocation();
+  useEffect(() => setOpen(false), [loc.pathname, loc.search]);
+  return (
+    <>
+      <div className="fixed bottom-0 left-0 z-sidebar w-1" style={{ top: 'var(--cc-statusbar-h)' }} onMouseEnter={() => setOpen(true)} aria-hidden="true" />
+      {open && (
+        <div className="fixed bottom-0 left-0 z-drawer shadow-dialog" style={{ top: 'var(--cc-statusbar-h)' }} onMouseLeave={() => setOpen(false)}>
+          <Sidebar collapsed={false} />
+        </div>
+      )}
+    </>
+  );
+}
+
+function MoreTile({ it, onClose }: { it: NavItem; onClose: () => void }) {
+  const Icon = it.icon;
+  const { badge, tip } = useNavBadge(it.path);
+  return (
+    <NavLink to={it.path} end={it.path === '/'} onClick={onClose} className={({ isActive }) => `relative flex flex-col items-center gap-1.5 rounded-[var(--cc-radius-md)] border px-2 py-3 text-xs ${isActive ? 'border-line-accent bg-accent-bg text-accent-fg' : 'border-line-1 text-fg-2'}`}>
+      <Icon className="size-5" />
+      {it.label}
+      {badge === 'dot' && tip && <BadgeDot tip={tip} className="absolute right-2 top-2" />}
+    </NavLink>
   );
 }
 
@@ -125,15 +178,9 @@ export function BottomBar() {
               <button className="cc-iconbtn" onClick={() => setMore(false)} aria-label={t('Close')}><X /></button>
             </div>
             <div className="grid grid-cols-3 gap-2">
-              {ALL_NAV.map((it) => {
-                const Icon = it.icon;
-                return (
-                  <NavLink key={it.path} to={it.path} end={it.path === '/'} onClick={() => setMore(false)} className={({ isActive }) => `flex flex-col items-center gap-1.5 rounded-[var(--cc-radius-md)] border px-2 py-3 text-xs ${isActive ? 'border-line-accent bg-accent-bg text-accent-fg' : 'border-line-1 text-fg-2'}`}>
-                    <Icon className="size-5" />
-                    {it.label}
-                  </NavLink>
-                );
-              })}
+              {ALL_NAV.map((it) => (
+                <MoreTile key={it.path} it={it} onClose={() => setMore(false)} />
+              ))}
             </div>
           </div>
         </div>

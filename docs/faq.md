@@ -24,6 +24,18 @@ About 1–2 % of one CPU core and 100–200 MB of memory in total, see [docker.m
 **My NVIDIA GPU shows "no host telemetry".**
 If the GPU is passed through to a VM, the host cannot see it — that is expected. Host-side NVIDIA/AMD telemetry for GPUs used by containers is on the roadmap.
 
+**Where are my custom dashboards stored?**
+In the Command Center's database (`/data/commandcenter.db`), per user: the saved version, the current draft and the last 10 saved versions. Background images are stored there too, once per image. While you edit, the draft is additionally mirrored in your browser's local storage so nothing is lost if the tab closes. Nothing is stored on the Unraid flash drive. A backup of the data directory includes all dashboards. See [custom-dashboard.md](custom-dashboard.md#saving-drafts-and-versions).
+
+**Can I share a dashboard?**
+Use **Export JSON** (card menu, view mode or editor `⋯`) and **Import** on the other installation. The file contains the layout, widget settings, design and an embedded background image, but no measured values, history or credentials. Imported files are treated as data only and are shown in a review before anything is created. Sharing between user accounts of one installation is not built in.
+
+**Why do some widgets show "Not collected" or "Data source not provided"?**
+A widget is hatched when its data does not exist on your server: for example no Geo-IP database, no proxy log, or a GPU passed through to a VM. Three widgets — VRAM Usage, GPU Power Consumption and GPU Fan Speed — are "not collected": the Command Center has no collector for these values on any server yet. They are in the catalogue so a dashboard can include them once collectors exist; until then they say so instead of showing made-up values. When a missing source appears later, the widget starts showing data without any change.
+
+**Why does the size scale of my dashboard not change anything?**
+The size scale (Design › Style) applies in presentation mode only. The editor and view mode render the dashboard at 100 %.
+
 **Can I monitor several servers?**
 Not yet. Each installation monitors the server it runs on.
 

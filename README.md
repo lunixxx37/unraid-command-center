@@ -15,6 +15,7 @@ Hardware, storage, network traffic, Docker containers, VMs, logs, Geo-IP access 
 
 [Installation](docs/installation.md) ·
 [Features](docs/features.md) ·
+[Custom Dashboard](docs/custom-dashboard.md) ·
 [Configuration](docs/configuration.md) ·
 [Architecture](docs/architecture.md) ·
 [FAQ](docs/faq.md) ·
@@ -38,6 +39,10 @@ Unraid's WebGUI is excellent for *managing* a server. Unraid Command Center is b
 - **Read-only by design.** Host paths are mounted read-only, the dashboard runs as a non-root user without capabilities, and Docker is reached only through a filtered socket proxy.
 
 It is designed for homelab users and Unraid owners who want a wall-screen-ready overview of their server, and for anyone who likes to know *why* their server is busy at 3 a.m.
+
+### New in 0.2.0: Custom Dashboard (beta)
+
+Build your own dashboards from 51 live widgets — system, GPU, storage, network, Geo-IP and security, Docker, logs and general building blocks. Start from one of seven templates or a blank sheet, arrange widgets in sections and groups with drag and drop, give Desktop, Tablet and Mobile their own layout, and restyle everything with seven theme presets or your own colours and background image. Edits are kept as an autosaved draft until you press Save, with undo, saved versions and conflict handling. Presentation mode turns any dashboard into a chrome-free wall display with optional rotation, and dashboards can be exported and imported as JSON. Widgets whose data does not exist on your server say so instead of showing made-up values. Read the [Custom Dashboard guide](docs/custom-dashboard.md).
 
 ## Screenshots
 
@@ -71,11 +76,12 @@ Captured from a real installation (Intel i5-13500, 2 VMs, 33 containers). Host n
 | Area | What you get | Status |
 |---|---|---|
 | **Overview** | Drag-and-drop widget grid with 24 widgets, per-breakpoint layouts, wall-screen/kiosk profile | Available |
+| **Custom Dashboard** | Your own dashboards from 51 widgets: templates, sections and groups, Desktop/Tablet/Mobile layouts, 7 theme presets and custom design, autosaved drafts with undo and versions, presentation mode with rotation, JSON import/export ([guide](docs/custom-dashboard.md)) | Available (beta) |
 | **Hardware** | CPU total and per thread (with VM ownership from vCPU pinning), clock, load, package power (RAPL), all temperature sensors, RAM and ZFS ARC, RAM budget of VMs vs. host | Available |
 | **GPU** | Intel iGPU frequency, RC6 and engine utilisation (`intel_gpu_top`), SR-IOV virtual functions; GPUs passed through to VMs are identified | Available (Intel); NVIDIA/AMD host telemetry planned |
 | **Storage** | Array, pools and devices with temperature, SMART attributes, fill level, live I/O, parity check progress, shares | Available |
 | **Network** | Live throughput per interface, link utilisation, errors, latency and packet loss, active connections per namespace with filter and search, listening ports | Available |
-| **Traffic** | 1 h / 24 h / 7 d / 30 d history, top consumers (containers, VMs, interfaces), volume totals | Available |
+| **Traffic** | 1 h / 6 h / 24 h / 7 d / 30 d history, top consumers (containers, VMs, interfaces), volume totals | Available |
 | **Geo Map** | Offline world map of real reverse-proxy accesses, direct inbound and outbound connections, live light trails, top countries and IPs | Available (requires Nginx Proxy Manager logs for HTTP accesses) |
 | **Docker** | Status, CPU, RAM, network, uptime, restarts, ports, logs, start/stop/restart with confirmation | Available |
 | **VMs** | State, vCPU pinning, memory, CPU, network and disk I/O, passed-through devices, "what if" memory check (read-only) | Available |
@@ -147,7 +153,13 @@ Why three containers? Mounting the host's `/proc` lets a root process read other
 - [x] Security observations and alert rules with notifications
 - [x] English and German UI
 - [x] Container images on GitHub Container Registry
-- [ ] Screenshot gallery and a public demo video
+- [x] Screenshot gallery
+- [x] Custom Dashboard: own dashboards with templates, themes, device layouts, presentation mode and JSON import/export
+- [ ] Custom Dashboard: drag widgets between sections (today: "Move to section…")
+- [ ] Custom Dashboard: collectors for GPU video memory, GPU power and GPU fan speed (the widgets exist and show "not collected")
+- [ ] Custom Dashboard: share dashboards between users of one installation
+- [ ] Custom Dashboard: "Show as table" for charts, better touch editing
+- [ ] Public demo video
 - [ ] Host telemetry for NVIDIA (nvidia-smi) and AMD GPUs
 - [ ] Per-share disk usage
 - [ ] Alert muting ("silence for 1 h") and deletion of custom rules

@@ -11,7 +11,7 @@ import type { NetData, Vm } from '@/shell/types';
 import { integrate, pairs, rebucket, stats, type HistSeries, type TrafficResp } from './traffic/util';
 import { t, tn, useLocale } from '@/i18n';
 
-const RANGES: Range[] = ['1h', '24h', '7d', '30d'];
+const RANGES: Range[] = ['1h', '6h', '24h', '7d', '30d'];
 const STACK_COLORS = [4, 1, 2, 6, 8, 9, 7];
 // English source text; translated where it is rendered.
 const EST = 'For 1 h, calculated in the browser from the rate history (approximation).';
@@ -120,9 +120,9 @@ export default function Traffic() {
   const per = tr.data?.perIface.find((p) => p.name === iface);
   const totRx = est ? integrate(hist.data[keys[0]], hist.step) : iface === TOTALS_IF ? tr.data?.totals.rx ?? per?.rx ?? null : per?.rx ?? null;
   const totTx = est ? integrate(hist.data[keys[1]], hist.step) : iface === TOTALS_IF ? tr.data?.totals.tx ?? per?.tx ?? null : per?.tx ?? null;
-  const peakSub = (ts: number | null) => (ts ? (range === '1h' || range === '24h' ? f.time(ts) : f.dateTime(ts)) : undefined);
+  const peakSub = (ts: number | null) => (ts ? (range === '1h' || range === '6h' || range === '24h' ? f.time(ts) : f.dateTime(ts)) : undefined);
   const since = tr.data?.since ?? hist.since;
-  const partial = since && since > Date.now() - RANGE_MS[range] ? t('Data available only since {since}', { since: range === '1h' || range === '24h' ? f.time(since) : f.date(since) }) : null;
+  const partial = since && since > Date.now() - RANGE_MS[range] ? t('Data available only since {since}', { since: range === '1h' || range === '6h' || range === '24h' ? f.time(since) : f.date(since) }) : null;
 
   // Top consumers
   const [tab, setTab] = useState<'container' | 'vm' | 'iface'>('container');
@@ -280,7 +280,7 @@ export default function Traffic() {
           meta={`${iface} · ${rangeLabel}${partial ? ` · ${partial}` : ''}`}
           actions={wide ? <Legend items={[{ key: 'rx', name: 'Download', color: 1 }, { key: 'tx', name: 'Upload', color: 2 }]} hidden={hidden} onToggle={toggle} onIsolate={(k) => isolate(k, ['rx', 'tx'])} /> : undefined}
           className="col-span-full"
-          footer={est ? <span>{t(EST)} {t('Volume and averages refer to {iface}.', { iface })}</span> : <span>{t('Resolution {res} · averages per interval, peaks from the maxima.', { res: range === '24h' ? '1 min' : range === '7d' ? '10 min' : '1 h' })}</span>}
+          footer={est ? <span>{t(EST)} {t('Volume and averages refer to {iface}.', { iface })}</span> : <span>{t('Resolution {res} · averages per interval, peaks from the maxima.', { res: range === '6h' || range === '24h' ? '1 min' : range === '7d' ? '15 min' : '1 h' })}</span>}
         >
           <div style={{ height: '20rem' }}>
             {hist.error ? (

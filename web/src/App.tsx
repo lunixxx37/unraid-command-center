@@ -5,8 +5,10 @@ import { useLocale } from './i18n';
 import { Layout } from './shell/Layout';
 import { Login, Setup } from './shell/Login';
 import { Skeleton } from './components/ui';
+import { AppChartThemeProvider } from './lib/chartTheme';
 
 const Overview = lazy(() => import('./pages/overview/Overview'));
+const Dashboards = lazy(() => import('./features/dashboards/manage/DashboardsPage'));
 const Hardware = lazy(() => import('./pages/Hardware'));
 const NetworkPage = lazy(() => import('./pages/Network'));
 const Traffic = lazy(() => import('./pages/Traffic'));
@@ -26,6 +28,7 @@ const router = createBrowserRouter([
     element: <Layout />,
     children: [
       { index: true, element: <Overview /> },
+      { path: 'dashboards', element: <Dashboards /> },
       { path: 'hardware', element: <Hardware /> },
       { path: 'network', element: <NetworkPage /> },
       { path: 'traffic', element: <Traffic /> },
@@ -53,5 +56,10 @@ export function App() {
   if (setup) return <Setup />;
   if (!user) return <Login />;
   // key: a language switch re-renders the whole tree (charts and memoised text included)
-  return <RouterProvider key={locale} router={router} />;
+  // default chart theme (host <html>); dashboards provide scoped themes below it (§6.2)
+  return (
+    <AppChartThemeProvider>
+      <RouterProvider key={locale} router={router} />
+    </AppChartThemeProvider>
+  );
 }

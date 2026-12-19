@@ -1,0 +1,303 @@
+/* ==========================================================================
+   Custom Dashboard – presentation mode (spec §10, §13, §14; mockup private/cd/mockup/presentation.html)
+   The presentation scales the dashboard through the root font size (html[data-cd-present], §6.3). The
+   presentation controls therefore use px: they keep their size while the dashboard grows for distance.
+   Tokens only. The chrome sits in a [data-theme] wrapper with the shown dashboard's derived tokens, so the
+   pill, banner and clock follow the dashboard theme (and the transparency / motion settings).
+   ========================================================================== */
+
+.cd-pr {
+  --cd-pr-banner-h: 40px;
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  isolation: isolate;
+  background: var(--cc-bg-1);
+  color: var(--cc-text-2);
+}
+.cd-pr:focus { outline: none; }
+
+/* Stage: target of the burn-in shift (useWallDisplay); the outer 2 px stay free of content (§10.2). */
+.cd-pr-stage { position: absolute; inset: 0; }
+.cd-pr-stage:focus { outline: none; }
+
+.cd-pr-layer {
+  position: absolute;
+  inset: 2px;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+  opacity: 0;
+  transition: opacity var(--cc-dur-4) var(--cc-ease-in-out);
+}
+.cd-pr-layer::-webkit-scrollbar { display: none; }
+/* the critical alert banner (40 px) reserves its space: the dashboard moves down instead of being covered */
+.cd-pr-stage[data-banner="1"] > .cd-pr-layer { top: calc(2px + var(--cd-pr-banner-h)); }
+.cd-pr-layer[data-state="current"] { opacity: 1; z-index: 2; }
+.cd-pr-layer[data-state="current"][data-fresh="1"] { animation: cc-fade-in var(--cc-dur-4) var(--cc-ease-out); }
+.cd-pr-layer[data-state="leaving"] { opacity: 0; z-index: 1; pointer-events: none; }
+/* mounted 2 s before the switch so its first data is there; laid out at full size, invisible */
+.cd-pr-layer[data-state="preload"] { opacity: 0; z-index: 0; pointer-events: none; transition: none; }
+.cd-pr-layer > .cd-root { min-height: 100%; }
+/* The grid library animates its container height (200 ms). Fit screen measures that height, and a layer that
+   is pre-mounted or shown in a background tab would keep an intermediate value: no height animation here. */
+.cd-pr-layer .react-grid-layout { transition: none; }
+
+/* Themed overlay wrappers (clock, banner inside the stage; pill, hint, notes, connection outside) */
+.cd-pr-themed { position: absolute; inset: 0; pointer-events: none; z-index: 3; color: var(--cc-text-2); background: none; }
+
+/* ---- Clock / date overlay (§10.2): mono text-xl, text-2, no background, 24 px from the edges ---------- */
+.cd-pr-clock {
+  position: absolute;
+  z-index: var(--cc-z-sticky);
+  display: flex;
+  align-items: baseline;
+  gap: 0.75em;
+  font-family: var(--cc-font-mono);
+  font-size: var(--cc-text-xl);
+  line-height: var(--cc-lh-xl);
+  font-variant-numeric: tabular-nums;
+  color: var(--cc-text-2);
+  white-space: nowrap;
+}
+.cd-pr-clock-date { color: var(--cc-text-3); font-size: 0.75em; }
+.cd-pr-clock[data-pos="top-left"] { top: 24px; left: 24px; }
+.cd-pr-clock[data-pos="top-right"] { top: 24px; right: 24px; }
+.cd-pr-clock[data-pos="bottom-left"] { bottom: 24px; left: 24px; }
+.cd-pr-clock[data-pos="bottom-right"] { bottom: 24px; right: 24px; flex-direction: row; }
+.cd-pr-clock[data-banner="1"][data-pos^="top"] { top: 64px; }
+
+/* ---- Critical alert banner (§10.2): 40 px, crit-bg, 16 px text, icon ------------------------------------ */
+.cd-pr-alert {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: var(--cc-z-banner);
+  height: var(--cd-pr-banner-h);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 20px;
+  font-size: 16px;
+  line-height: 20px;
+  color: var(--cc-crit-text);
+  background-color: var(--cc-bg-1);
+  background-image: linear-gradient(var(--cc-crit-bg), var(--cc-crit-bg));
+  box-shadow: inset 0 -1px 0 var(--cc-crit-line);
+  pointer-events: auto;
+  white-space: nowrap;
+  animation: cc-fade-in var(--cc-dur-3) var(--cc-ease-out);
+}
+.cd-pr-alert-ico { width: 18px; height: 18px; flex: none; }
+.cd-pr-alert-title { font-weight: 600; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.cd-pr-alert-sub { color: var(--cc-text-2); min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.cd-pr-alert-more { color: var(--cc-text-2); flex: none; }
+.cd-pr-alert-time { margin-left: auto; flex: none; font-size: 14px; color: var(--cc-text-3); }
+
+/* ---- Control pill (§10.2): bottom centre, 52 px, glass with 24 px blur, radius 14 px ------------------- */
+.cd-pr-pill {
+  position: absolute;
+  left: 50%;
+  bottom: 30px;
+  z-index: var(--cc-z-statusbar);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  max-width: calc(100vw - 48px);
+  height: 52px;
+  padding: 0 8px;
+  border-radius: 14px;
+  background: var(--cc-glass-strong);
+  backdrop-filter: blur(var(--cc-blur-strong)) saturate(var(--cc-saturate, 140%));
+  -webkit-backdrop-filter: blur(var(--cc-blur-strong)) saturate(var(--cc-saturate, 140%));
+  box-shadow: var(--cc-shadow-dialog);
+  font-family: var(--cc-font-sans);
+  font-size: 15px;
+  line-height: 20px;
+  color: var(--cc-text-2);
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+  transform: translate(-50%, 8px);
+  /* hides in half the time it takes to appear (§14) */
+  transition: opacity calc(var(--cc-dur-3) / 2) var(--cc-ease-in), transform calc(var(--cc-dur-3) / 2) var(--cc-ease-in);
+}
+.cd-pr-pill[data-visible="1"] {
+  pointer-events: auto;
+  opacity: 1;
+  transform: translate(-50%, 0);
+  transition: opacity var(--cc-dur-3) var(--cc-ease-out), transform var(--cc-dur-3) var(--cc-ease-out);
+}
+.cd-pr-pill svg { width: 18px; height: 18px; flex: none; }
+
+.cd-pr-btn,
+.cd-pr-textbtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  height: 36px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--cc-text-2);
+  cursor: pointer;
+  transition: background-color var(--cc-dur-1), color var(--cc-dur-1);
+}
+.cd-pr-btn { width: 36px; }
+.cd-pr-btn[aria-pressed="true"] { color: var(--cc-text-1); }
+.cd-pr-textbtn { gap: 8px; padding: 0 12px; font: inherit; font-weight: 500; color: var(--cc-text-1); }
+.cd-pr-btn:hover,
+.cd-pr-textbtn:hover { background: var(--cc-surface-3); color: var(--cc-text-1); }
+.cd-pr-btn:active,
+.cd-pr-textbtn:active { background: var(--cc-line-2); }
+.cd-pr-btn:focus-visible,
+.cd-pr-textbtn:focus-visible { outline: none; box-shadow: var(--cc-focus-ring); }
+.cd-pr-textbtn[data-exit="1"] { margin-left: 2px; }
+
+.cd-pr-sep { width: 1px; height: 24px; margin: 0 6px; flex: none; background: var(--cc-line-2); }
+.cd-pr-name { max-width: 22ch; overflow: hidden; text-overflow: ellipsis; font-weight: 500; color: var(--cc-text-1); padding-left: 4px; }
+.cd-pr-tag {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  height: 22px;
+  padding: 0 8px;
+  border-radius: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--cc-warn-text);
+  background: var(--cc-warn-bg);
+  box-shadow: inset 0 0 0 1px var(--cc-warn-line);
+}
+
+.cd-pr-dots { display: inline-flex; align-items: center; gap: 2px; margin: 0 2px; }
+.cd-pr-dot {
+  position: relative;
+  width: 15px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+.cd-pr-dot::before {
+  content: "";
+  position: absolute;
+  left: 4px;
+  top: 8.5px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1.5px var(--cc-text-3);
+  transition: background-color var(--cc-dur-2), box-shadow var(--cc-dur-2);
+}
+.cd-pr-dot:hover::before { box-shadow: inset 0 0 0 1.5px var(--cc-text-1); }
+.cd-pr-dot[data-on="1"]::before { background: var(--cc-accent); box-shadow: none; }
+.cd-pr-count { color: var(--cc-text-3); font-size: 14px; padding: 0 4px; }
+
+.cd-pr-next { color: var(--cc-text-3); padding-left: 4px; max-width: 32ch; overflow: hidden; text-overflow: ellipsis; }
+.cd-pr-secs { color: var(--cc-text-2); font-variant-numeric: tabular-nums; }
+
+.cd-pr-live { display: inline-flex; align-items: center; gap: 8px; color: var(--cc-text-3); padding: 0 2px; }
+.cd-pr-live[data-tone="warn"] { color: var(--cc-warn-text); }
+.cd-pr-live .cd-pr-ico-sm { width: 15px; height: 15px; }
+.cd-pr-livedot { position: relative; width: 7px; height: 7px; border-radius: 50%; background: var(--cc-accent); flex: none; }
+.cd-pr-livedot::after { content: ""; position: absolute; inset: 0; border-radius: 50%; background: var(--cc-accent); animation: cc-live-pulse var(--cc-dur-live) var(--cc-ease-out) infinite; }
+.cd-pr-livedot[data-off="1"] { background: var(--cc-text-4); }
+.cd-pr-livedot[data-off="1"]::after { display: none; }
+html[data-motion="reduced"] .cd-pr-livedot::after { animation: none; }
+@media (prefers-reduced-motion: reduce) { .cd-pr-livedot::after { animation: none; } }
+
+.cd-pr-kbd {
+  display: inline-flex;
+  align-items: center;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: 4px;
+  border: 1px solid var(--cc-line-2);
+  font-family: var(--cc-font-mono);
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--cc-text-3);
+}
+
+/* ---- Start hint (first 4 s) and notices above the pill ------------------------------------------------ */
+.cd-pr-hint,
+.cd-pr-note {
+  position: absolute;
+  left: 50%;
+  z-index: var(--cc-z-statusbar);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border-radius: 12px;
+  background: var(--cc-glass-strong);
+  backdrop-filter: blur(var(--cc-blur-strong));
+  -webkit-backdrop-filter: blur(var(--cc-blur-strong));
+  box-shadow: var(--cc-shadow-popover);
+  font-family: var(--cc-font-sans);
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+  transform: translate(-50%, 8px);
+  transition: opacity var(--cc-dur-4) var(--cc-ease-in-out), transform var(--cc-dur-4) var(--cc-ease-in-out);
+}
+.cd-pr-hint { bottom: 30px; height: 40px; padding: 0 16px; font-size: 14px; color: var(--cc-text-2); }
+.cd-pr-note { bottom: 92px; min-height: 36px; padding: 8px 14px; font-size: 14px; line-height: 20px; color: var(--cc-text-1); white-space: normal; max-width: min(640px, calc(100vw - 48px)); text-align: left; }
+.cd-pr-note svg { width: 16px; height: 16px; flex: none; color: var(--cc-warn-text); }
+.cd-pr-hint[data-visible="1"],
+.cd-pr-note[data-visible="1"] { opacity: 1; transform: translate(-50%, 0); }
+
+/* ---- Connection pill (replaces the app banner) -------------------------------------------------------- */
+.cd-pr-conn {
+  position: absolute;
+  right: 22px;
+  bottom: 14px;
+  z-index: var(--cc-z-statusbar);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 10px;
+  border-radius: 999px;
+  background: var(--cc-glass-strong);
+  backdrop-filter: blur(var(--cc-blur));
+  -webkit-backdrop-filter: blur(var(--cc-blur));
+  box-shadow: var(--cc-shadow-popover);
+  font-family: var(--cc-font-sans);
+  font-size: 13px;
+  white-space: nowrap;
+  animation: cc-fade-in var(--cc-dur-3) var(--cc-ease-out);
+}
+.cd-pr-conn svg { width: 14px; height: 14px; flex: none; }
+.cd-pr-conn[data-tone="warn"] { color: var(--cc-warn-text); }
+.cd-pr-conn[data-tone="ok"] { color: var(--cc-ok-text); }
+
+/* ---- Rotation progress line (§10.2): 2 px, Primary colour, fills during the interval ------------------- */
+.cd-pr-progress {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: var(--cc-z-sticky);
+  height: 2px;
+  background: var(--cc-accent);
+  box-shadow: 0 0 10px var(--cc-accent);
+  transform-origin: 0 50%;
+  transform: scaleX(0);
+  animation-name: cd-pr-progress;
+  animation-fill-mode: both;
+  animation-iteration-count: 1;
+  pointer-events: none;
+}
+.cd-pr-progress[data-paused="1"] { background: var(--cc-text-3); box-shadow: none; }
+@keyframes cd-pr-progress { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+
+/* ---- Loading / error of the whole presentation -------------------------------------------------------- */
+.cd-pr-center { position: absolute; inset: 0; display: grid; place-items: center; padding: 48px; z-index: 2; }
+.cd-pr-center > * { max-width: 32rem; width: 100%; }

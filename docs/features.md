@@ -14,6 +14,19 @@ Always visible: server name and IP, overall state (highest active alert level), 
 - Edit mode (`E`): drag, resize, hide, add from a catalogue with live previews, per-widget settings, layouts per screen size, reset to default. **Available**
 - Wall/kiosk profile (`F` or `?kiosk=1`): no sidebar, larger scale for 2560 and 3840 px screens, burn-in protection, wake lock. **Available**
 
+## Custom Dashboard
+
+Build your own dashboards from 51 widgets. **Available** (beta, since 0.2.0). Full guide: [custom-dashboard.md](custom-dashboard.md).
+
+- Eight starting points: Blank, Main Overview, Network Monitoring, Hardware Monitoring, Security Dashboard, Docker Overview, Minimal Dashboard and Full Screen NOC Dashboard. **Available**
+- Editor with widget library (search, categories, live preview, "available on this server only"), a canvas that shows the real widgets with live data, sections, groups, an Outline tree and a properties panel per widget (general, appearance, data, visualization). Complete keyboard operation. **Available**
+- Separate layouts for Desktop, Tablet and Mobile; Tablet and Mobile are derived automatically until you customise them. **Available**
+- Design mode with seven theme presets (Midnight Dark, Cyber Blue, Aurora, Minimal Dark, High Contrast, Clean Light, NOC Command Center), seven colour roles, style, layout and background (solid, gradient, image up to 128 KiB); own presets. Status colours and the "unavailable" hatching cannot be themed. **Available**
+- Drafts are stored automatically and mirrored in the browser; viewers see the saved version until Save. Undo/redo (100 steps), the last 10 saved versions, conflict handling between tabs and devices, a leave guard. **Available**
+- Presentation mode for wall displays: no app chrome, fullscreen, rotation through several dashboards with progress line, clock overlay, burn-in protection, critical alert banner. **Available**
+- Export and import as JSON with an inline review; imported files are treated as data only. **Available**
+- VRAM, GPU power and GPU fan widgets are part of the catalogue but are **not collected** yet; they show the unavailable state. Dragging widgets between sections and sharing dashboards between users are **Planned**.
+
 ## Hardware
 
 - CPU: total and per-thread utilisation, clock, load average, governor, iowait, package power (RAPL), history up to 30 days, per-thread history heatmap. **Available**
@@ -42,7 +55,7 @@ Always visible: server name and IP, overall state (highest active alert level), 
 
 ## Traffic
 
-- History for 1 h / 24 h / 7 d / 30 d, totals per range, top consumers by container, VM and interface, share over time. **Available**
+- History for 1 h / 6 h / 24 h / 7 d / 30 d, totals per range, top consumers by container, VM and interface, share over time. **Available**
 - Containers using the host network cannot be separated from host traffic; this is shown explicitly. **Available**
 
 ## Geo Map

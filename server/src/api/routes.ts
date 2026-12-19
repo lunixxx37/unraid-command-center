@@ -26,6 +26,7 @@ import { unraidNotifications } from '../logs/sources.js';
 import { ingest } from '../logs/pipeline.js';
 import { SEV } from '../logs/classify.js';
 import { L } from '../i18n.js';
+import { registerDashboardRoutes } from '../dashboards/index.js';
 
 declare module 'fastify' {
   interface FastifyRequest {
@@ -339,6 +340,7 @@ export function registerRoutes(app: FastifyInstance) {
     return { ok: true };
   });
   app.get('/api/audit', async () => stmt('SELECT * FROM audit ORDER BY id DESC LIMIT 200').all());
+  registerDashboardRoutes(app, audit);
 
   // ---------- WebSocket ----------
   app.register(async (f) => {

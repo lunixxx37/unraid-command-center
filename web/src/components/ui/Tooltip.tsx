@@ -1,10 +1,24 @@
 // Lightweight tooltip (portal, 300 ms delay; on touch a tap shows it).
-import { cloneElement, isValidElement, useRef, useState, type ReactElement, type ReactNode } from 'react';
+import { cloneElement, createContext, isValidElement, useContext, useRef, useState, type ReactElement, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
+
+/**
+ * Portal target for `Tip` (Custom Dashboard spec §6.1): inside a dashboard, tooltips that explain dashboard
+ * content render into a container that is a child of the dashboard root, so they follow the dashboard theme.
+ * null = document.body (default). The container must not sit inside a transformed, zoomed or filtered
+ * ancestor, because the tooltip is positioned with `position: fixed` in viewport coordinates.
+ */
+export const TipPortalContext = createContext<HTMLElement | null>(null);
+
+/** Provides the portal container for every `Tip` below. Pass null to fall back to document.body. */
+export function TipPortalProvider({ container, children }: { container: HTMLElement | null; children?: ReactNode }) {
+  return <TipPortalContext.Provider value={container}>{children}</TipPortalContext.Provider>;
+}
 
 export function Tip({ content, children, delay = 300, placement = 'top' }: { content: ReactNode; children: ReactElement; delay?: number; placement?: 'top' | 'bottom' | 'right' }) {
   const [pos, setPos] = useState<{ x: number; y: number; place: string } | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const portal = useContext(TipPortalContext);
   if (!content || !isValidElement(children)) return children;
   const show = (el: HTMLElement) => {
     const r = el.getBoundingClientRect();
@@ -51,7 +65,7 @@ export function Tip({ content, children, delay = 300, placement = 'top' }: { con
           >
             {content}
           </div>,
-          document.body,
+          portal ?? document.body,
         )}
     </>
   );

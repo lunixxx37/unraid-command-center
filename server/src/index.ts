@@ -26,6 +26,7 @@ import { startAlerts, pruneAlerts } from './alerts/engine.js';
 import { startServices, pruneServices } from './services/services.js';
 import { initAuth, pruneSessions } from './api/auth.js';
 import { registerRoutes } from './api/routes.js';
+import { pruneDashboards } from './dashboards/index.js';
 import { errMsg } from './util/misc.js';
 import { L } from './i18n.js';
 
@@ -105,6 +106,7 @@ async function main() {
       pruneAlerts(r.alertsDays);
       pruneServices(30);
       pruneSessions();
+      pruneDashboards();
       getDb().exec('PRAGMA wal_checkpoint(TRUNCATE); PRAGMA optimize;');
     } catch (e) {
       console.error('[cc] Maintenance failed', errMsg(e));

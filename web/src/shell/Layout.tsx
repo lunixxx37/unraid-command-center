@@ -1,15 +1,20 @@
-// App shell: status bar, sidebar/bottom bar, connection banner, content, keyboard shortcuts, kiosk mode.
+// App shell: status bar, sidebar/bottom bar, connection banner, content, keyboard shortcuts, kiosk mode,
+// dashboard presentation (chrome-free) and the per-dashboard sidebar override.
 import { Suspense, useEffect, useRef, useState } from 'react';
 import { Outlet, useLocation, useNavigate } from 'react-router';
 import { WifiOff, CircleCheck } from 'lucide-react';
 import { Statusbar } from './Statusbar';
-import { Sidebar, BottomBar } from './Sidebar';
+import { Sidebar, BottomBar, HiddenSidebar } from './Sidebar';
 import { Palette, openPalette } from './Palette';
 import { ALL_NAV } from './nav';
+import { useShell, effectiveSidebarOverride } from './shellStore';
+import { useWallDisplay } from './useWallDisplay';
+import { useDashboardSummarySync } from '@/features/dashboards/summary';
 import { useLiveMeta, reconnectNow, setPaused, useNowCoarse, connect, disconnect } from '@/lib/live';
 import { useMedia } from '@/lib/hooks';
 import { usePrefs, resolvedTheme } from '@/lib/prefs';
 import { Toasts, Dialog, Kbd, Skeleton } from '@/components/ui';
+import { isShellKeySuppressed } from '@/components/ui/overlay';
 import * as f from '@/lib/format';
 import { t } from '@/i18n';
 
@@ -47,8 +52,8 @@ function ConnectionBanner() {
 }
 
 const SHORTCUTS = (): [string, string][] => [
-  [t('Ctrl K'), t('Command palette')], ['1 … 9, 0', t('Areas Overview … Security')], ['A · S · ,', 'Alerts · Services · Settings'], ['/', t('Page search')], [t('Ctrl B'), t('Collapse/expand sidebar')],
-  ['P', t('Pause / resume live updates')], ['T', t('Toggle theme')], ['F', t('Kiosk mode')], ['E', t('Edit layout (Overview)')], ['Esc', t('Close')], ['?', t('This overview')],
+  [t('Ctrl K'), t('Command palette')], ['1 … 9, 0', t('Areas Overview … Security')], ['D', 'Custom Dashboard'], ['A · S · ,', 'Alerts · Services · Settings'], ['/', t('Page search')], [t('Ctrl B'), t('Collapse/expand sidebar')],
+  ['P', t('Pause / resume live updates')], ['T', t('Toggle theme')], ['F', t('Kiosk mode · on Custom Dashboard: Present')], ['E', t('Edit layout (Overview)')], ['Esc', t('Close')], ['?', t('This overview')],
 ];
 
 export function Layout() {
@@ -58,8 +63,15 @@ export function Layout() {
   const wide = useMedia('(min-width: 1440px)');
   const desktop = useMedia('(min-width: 1024px)');
   const collapsed = prefs.sidebarCollapsed ?? !wide;
+  const presenting = useShell((s) => s.presenting);
+  // non-persistent override of a dashboard (§4); never written to prefs
+  const override = useShell(effectiveSidebarOverride);
+  const sidebarHidden = override === 'hidden';
+  const shownCollapsed = override === 'collapsed' ? true : collapsed;
   const [help, setHelp] = useState(false);
   const mainRef = useRef<HTMLElement>(null);
+  // Custom Dashboard summary on every page: nav draft dot, palette entries, 30 s revision poll (spec §2.1)
+  useDashboardSummarySync();
 
   useEffect(() => {
     connect();
@@ -77,11 +89,15 @@ export function Layout() {
       }
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'b') {
         e.preventDefault();
+        // a dashboard's sidebar override is checked first (§5.7 rule 7); without one: as before
+        if (useShell.getState().toggleSidebarOverride()) return;
         prefs.set({ sidebarCollapsed: !collapsed });
         return;
       }
       if (tgt instanceof HTMLInputElement || tgt instanceof HTMLTextAreaElement || tgt instanceof HTMLSelectElement || tgt.isContentEditable || e.ctrlKey || e.metaKey || e.altKey) return;
       if (document.querySelector('[role="dialog"]')) return;
+      // a dashboard screen claimed this key (§5.7 rule 3), e.g. a digit typed on a control of the editor
+      if (isShellKeySuppressed(e)) return;
       const k = e.key.toLowerCase();
       const n = ALL_NAV.find((x) => x.key === k);
       if (n) {
@@ -97,48 +113,30 @@ export function Layout() {
     return () => window.removeEventListener('keydown', h);
   }, [collapsed, prefs, nav]);
 
-  // kiosk: hide the cursor after 5 s idle, burn-in protection (2 px shift every 10 min), wake lock
-  useEffect(() => {
-    if (!prefs.kiosk) return;
-    let t: ReturnType<typeof setTimeout>;
-    const move = () => {
-      document.body.style.cursor = '';
-      clearTimeout(t);
-      t = setTimeout(() => (document.body.style.cursor = 'none'), 5000);
-    };
-    window.addEventListener('mousemove', move);
-    move();
-    let step = 0;
-    const shift = setInterval(() => {
-      step = (step + 1) % 4;
-      const [x, y] = [[0, 0], [2, 0], [2, 2], [0, 2]][step];
-      if (mainRef.current) mainRef.current.style.transform = `translate(${x}px, ${y}px)`;
-    }, 600000);
-    let lock: any = null;
-    (navigator as any).wakeLock?.request?.('screen').then((l: any) => (lock = l)).catch(() => {});
-    return () => {
-      window.removeEventListener('mousemove', move);
-      clearTimeout(t);
-      clearInterval(shift);
-      document.body.style.cursor = '';
-      lock?.release?.();
-    };
-  }, [prefs.kiosk]);
+  // kiosk: hide the cursor after 5 s idle, burn-in protection (2 px shift of <main> every 10 min), wake lock
+  useWallDisplay(mainRef, prefs.kiosk);
 
   useEffect(() => {
     mainRef.current?.scrollTo?.({ top: 0 });
     window.scrollTo({ top: 0 });
   }, [loc.pathname]);
 
-  const sidebarW = collapsed ? 'var(--cc-sidebar-w-collapsed)' : 'var(--cc-sidebar-w)';
+  const sidebarW = shownCollapsed || sidebarHidden ? 'var(--cc-sidebar-w-collapsed)' : 'var(--cc-sidebar-w)';
+  const showSidebar = desktop && !prefs.kiosk && !presenting;
   return (
     <div className="raster min-h-dvh">
       <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:left-2 focus:top-2 focus:z-palette focus:rounded focus:bg-surface-3 focus:px-3 focus:py-2">{t('Skip to content')}</a>
-      <Statusbar sidebarW={sidebarW} />
+      {!presenting && <Statusbar sidebarW={sidebarW} />}
       <div className="flex">
-        {desktop && !prefs.kiosk && <Sidebar collapsed={collapsed} />}
-        <main id="main" ref={mainRef} className="min-w-0 flex-1 px-[var(--cc-page-pad)] pb-[calc(var(--cc-page-pad)+var(--cc-bottombar-h))] pt-3 lg:pb-[var(--cc-page-pad)]" style={{ paddingBottom: desktop ? undefined : 'calc(var(--cc-bottombar-h) + 1rem)' }}>
-          <ConnectionBanner />
+        {showSidebar && !sidebarHidden && <Sidebar collapsed={shownCollapsed} />}
+        {showSidebar && sidebarHidden && <HiddenSidebar />}
+        <main
+          id="main"
+          ref={mainRef}
+          className={presenting ? 'min-w-0 flex-1' : 'min-w-0 flex-1 px-[var(--cc-page-pad)] pb-[calc(var(--cc-page-pad)+var(--cc-bottombar-h))] pt-3 lg:pb-[var(--cc-page-pad)]'}
+          style={{ paddingBottom: desktop || presenting ? undefined : 'calc(var(--cc-bottombar-h) + 1rem)' }}
+        >
+          {!presenting && <ConnectionBanner />}
           <Suspense fallback={<Skeleton className="h-64" />}>
             <div key={loc.pathname}>
               <Outlet />
@@ -146,7 +144,7 @@ export function Layout() {
           </Suspense>
         </main>
       </div>
-      {!desktop && !prefs.kiosk && <BottomBar />}
+      {!desktop && !prefs.kiosk && !presenting && <BottomBar />}
       <Palette />
       <Toasts />
       <Dialog open={help} onClose={() => setHelp(false)} title={t('Keyboard shortcuts')}>
