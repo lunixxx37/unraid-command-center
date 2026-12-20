@@ -624,8 +624,8 @@ html[data-kiosk-scale="150"] { font-size: 24px; }
 /* Glass surface: only for the elements named in design-system §4.5 */
 @utility glass {
   background-color: var(--cc-glass);
-  backdrop-filter: blur(var(--cc-blur)) saturate(var(--cc-saturate));
   -webkit-backdrop-filter: blur(var(--cc-blur)) saturate(var(--cc-saturate));
+  backdrop-filter: blur(var(--cc-blur)) saturate(var(--cc-saturate));
 }
 
 /* Focus: the same everywhere, only with keyboard use */

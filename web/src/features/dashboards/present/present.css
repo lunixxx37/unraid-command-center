@@ -110,8 +110,8 @@
   padding: 0 8px;
   border-radius: 14px;
   background: var(--cc-glass-strong);
-  backdrop-filter: blur(var(--cc-blur-strong)) saturate(var(--cc-saturate, 140%));
   -webkit-backdrop-filter: blur(var(--cc-blur-strong)) saturate(var(--cc-saturate, 140%));
+  backdrop-filter: blur(var(--cc-blur-strong)) saturate(var(--cc-saturate, 140%));
   box-shadow: var(--cc-shadow-dialog);
   font-family: var(--cc-font-sans);
   font-size: 15px;
@@ -237,8 +237,8 @@ html[data-motion="reduced"] .cd-pr-livedot::after { animation: none; }
   gap: 8px;
   border-radius: 12px;
   background: var(--cc-glass-strong);
-  backdrop-filter: blur(var(--cc-blur-strong));
   -webkit-backdrop-filter: blur(var(--cc-blur-strong));
+  backdrop-filter: blur(var(--cc-blur-strong));
   box-shadow: var(--cc-shadow-popover);
   font-family: var(--cc-font-sans);
   white-space: nowrap;
@@ -266,8 +266,8 @@ html[data-motion="reduced"] .cd-pr-livedot::after { animation: none; }
   padding: 0 10px;
   border-radius: 999px;
   background: var(--cc-glass-strong);
-  backdrop-filter: blur(var(--cc-blur));
   -webkit-backdrop-filter: blur(var(--cc-blur));
+  backdrop-filter: blur(var(--cc-blur));
   box-shadow: var(--cc-shadow-popover);
   font-family: var(--cc-font-sans);
   font-size: 13px;

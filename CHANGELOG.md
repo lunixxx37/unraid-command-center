@@ -5,6 +5,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Fixed
+
+- Glass surfaces (drawers, dialogs, popovers, the top status bar and the presentation-mode controls) had no blur in Chrome, Edge and other Chromium browsers, so page content showed through sharply. The CSS minifier treated `backdrop-filter` and `-webkit-backdrop-filter` as duplicates and kept only the prefixed one; the build now has explicit browser targets and keeps both.
+
 ## [0.2.0] – 2026-12-19
 
 ### Added

@@ -18,6 +18,10 @@ export default defineConfig({
   },
   build: {
     target: 'es2022',
+    // Browser targets for the CSS minifier (Lightning CSS). Without them it treats
+    // backdrop-filter and -webkit-backdrop-filter as duplicates and keeps only the last one,
+    // which dropped the blur in Chromium. Same baseline as Tailwind 4.
+    cssTarget: ['chrome111', 'edge111', 'firefox128', 'safari16.4'],
     chunkSizeWarningLimit: 1200,
     rollupOptions: {
       output: {
