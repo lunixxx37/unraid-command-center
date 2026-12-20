@@ -168,7 +168,7 @@ Why three containers? Mounting the host's `/proc` lets a root process read other
 - [ ] Custom Dashboard: collectors for GPU video memory, GPU power and GPU fan speed (the widgets exist and show "not collected")
 - [ ] Custom Dashboard: share dashboards between users of one installation
 - [ ] Custom Dashboard: "Show as table" for charts, better touch editing
-- [ ] Public demo video
+- [x] Public demo video
 - [ ] Host telemetry for NVIDIA (nvidia-smi) and AMD GPUs
 - [ ] Per-share disk usage
 - [ ] Alert muting ("silence for 1 h") and deletion of custom rules
