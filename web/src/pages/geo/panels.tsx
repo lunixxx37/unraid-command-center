@@ -422,7 +422,10 @@ export function Timeline({ d, dir, sel, onSel, rangeLabel }: { d: GeoResp | unde
     if (showOut) series.push({ id: 'out', name: t('Outbound (active targets)'), type: 'bar', stack: 'out', barGap: mir ? '-100%' : undefined, itemStyle: { color: th.mapOutbound }, data: model.out.map((v, i) => ({ value: mir ? -v : v, itemStyle: { opacity: op(i) } })) });
     return {
       animation: !reducedMotion(),
-      grid: { left: 4, right: 8, top: 8, bottom: 4, containLabel: true },
+      // All axis labels inside the box, also the ends: containLabel only reserved their height, so the last date,
+      // centred under the last bar, ran past the right edge ("Sat 19/1"). top 2 + the top label's half height = the
+      // former plot top of 8 px.
+      grid: { left: 4, right: 8, top: 2, bottom: 4, outerBoundsMode: 'same', outerBoundsContain: 'axisLabel' },
       tooltip: {
         trigger: 'axis', transitionDuration: 0, backgroundColor: th.surface3, borderWidth: 0, padding: [8, 10], extraCssText: `border-radius:7px;box-shadow:0 12px 32px -8px rgb(0 0 0 / .7), 0 0 0 1px ${th.line2};`,
         axisPointer: { type: 'shadow', shadowStyle: { color: th.line1 } },

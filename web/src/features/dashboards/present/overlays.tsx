@@ -32,15 +32,28 @@ export function useCriticalAlerts(): Alert[] {
   return data.filter((a) => a && a.level === 'crit' && !a.ended && !a.archived).sort((a, b) => (b.started ?? 0) - (a.started ?? 0));
 }
 
+/**
+ * Subject shown after the alert title, or null when the title already names it. The server composes most
+ * titles with the subject ("Container crashed: cool_wright", "SMART: disk3"), and the Alerts page shows the
+ * title alone; the subject is only added where it says something the title does not (e.g. the address of
+ * "Login from a public address").
+ */
+export function alertBannerSubject(a: Pick<Alert, 'title' | 'subject'>): string | null {
+  const s = a.subject?.trim();
+  if (!s) return null;
+  return (a.title ?? '').toLocaleLowerCase().includes(s.toLocaleLowerCase()) ? null : s;
+}
+
 export function AlertBanner({ alerts }: { alerts: Alert[] }) {
   if (!alerts.length) return null;
   const first = alerts[0];
   const more = alerts.length - 1;
+  const subject = alertBannerSubject(first);
   return (
     <div className="cd-pr-alert" role="alert">
       <OctagonAlert aria-hidden className="cd-pr-alert-ico" />
       <span className="cd-pr-alert-title">{first.title}</span>
-      {first.subject && <span className="cd-pr-alert-sub">{first.subject}</span>}
+      {subject && <span className="cd-pr-alert-sub">{subject}</span>}
       {more > 0 && <span className="cd-pr-alert-more">{tn(more, '+{n} more critical alert', '+{n} more critical alerts')}</span>}
       <span className="cd-pr-alert-time num">{t('since {time}', { time: f.timeShort(first.started) })}</span>
     </div>

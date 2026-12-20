@@ -15,7 +15,82 @@ import { t as tr } from '@/i18n';
 echarts.use([LineChart, BarChart, HeatmapChart, ScatterChart, EffectScatterChart, LinesChart, MapChart, PieChart, GridComponent, TooltipComponent, DataZoomComponent, MarkLineComponent, MarkAreaComponent, VisualMapComponent, GeoComponent, AxisPointerComponent, CanvasRenderer, LegacyGridContainLabel]);
 export { echarts };
 
-/** One ECharts instance per element, created once; ResizeObserver (100 ms debounce); paused while hidden. */
+export interface ChartResizer {
+  /** a content size reported by the ResizeObserver of the chart container */
+  observe(width: number, height: number): void;
+  /** cancels a scheduled resize (call before disposing the chart) */
+  dispose(): void;
+}
+
+export interface ChartResizerOptions {
+  /** least time between two resizes while the size keeps changing (default 100 ms) */
+  throttleMs?: number;
+  /** timing sources, replaceable for tests */
+  raf?: (cb: () => void) => number;
+  caf?: (id: number) => void;
+  now?: () => number;
+}
+
+/**
+ * Resize scheduling of a chart whose container is watched by a ResizeObserver. The chart follows every size change
+ * of its container, also during and right after a CSS size transition (the editor's device morph, the grid's
+ * give-way animation, a handle or window drag), without a fixed quiet period:
+ * - a change is applied on the next animation frame (coalesced: at most one resize per frame);
+ * - while the size keeps changing, at most one resize per `throttleMs`;
+ * - the latest size is applied as soon as one frame passes without a change, i.e. when the transition ends;
+ * - a size equal to the one last applied does nothing, so a chart cannot resize itself in a loop.
+ * Sizes are compared in whole pixels (ECharts sizes its canvas in whole pixels). `initial` is the size the chart
+ * was created with: the observer's first report of that same size causes no resize. Exported for tests.
+ */
+export function chartResizer(resize: () => void, initial: { width: number; height: number } | null, opts: ChartResizerOptions = {}): ChartResizer {
+  const throttleMs = opts.throttleMs ?? 100;
+  const raf = opts.raf ?? ((cb: () => void) => requestAnimationFrame(() => cb()));
+  const caf = opts.caf ?? ((id: number) => cancelAnimationFrame(id));
+  const now = opts.now ?? (() => performance.now());
+  const key = (w: number, h: number) => `${Math.round(w)}x${Math.round(h)}`;
+  let applied = initial ? key(initial.width, initial.height) : '';
+  /** observed size not applied yet */
+  let want: string | null = null;
+  /** a change was observed since the last frame */
+  let moving = false;
+  let last = -Infinity;
+  let frame: number | null = null;
+  const tick = () => {
+    frame = null;
+    if (want === null) return;
+    const settled = !moving;
+    moving = false;
+    if (want === applied) {
+      want = null;
+      return;
+    }
+    if (settled || now() - last >= throttleMs) {
+      applied = want;
+      want = null;
+      last = now();
+      resize();
+      return;
+    }
+    // still changing and resized moments ago: look again next frame (the end of the change is applied there)
+    frame = raf(tick);
+  };
+  return {
+    observe(width, height) {
+      const k = key(width, height);
+      if (want === null && k === applied) return;
+      want = k;
+      moving = true;
+      if (frame === null) frame = raf(tick);
+    },
+    dispose() {
+      if (frame !== null) caf(frame);
+      frame = null;
+      want = null;
+    },
+  };
+}
+
+/** One ECharts instance per element, created once; follows its container's size (chartResizer); paused while hidden. */
 export function useEChart(option: echarts.EChartsCoreOption | null, deps: unknown[], opts: { onInit?: (c: echarts.ECharts) => void; notMerge?: boolean } = {}) {
   const ref = useRef<HTMLDivElement>(null);
   const chart = useRef<echarts.ECharts | null>(null);
@@ -26,10 +101,9 @@ export function useEChart(option: echarts.EChartsCoreOption | null, deps: unknow
     const c = echarts.init(el, undefined, { renderer: 'canvas' });
     chart.current = c;
     opts.onInit?.(c);
-    let t: ReturnType<typeof setTimeout> | null = null;
-    const ro = new ResizeObserver(() => {
-      if (t) clearTimeout(t);
-      t = setTimeout(() => c.resize({ animation: { duration: 0 } }), 100);
+    const resizer = chartResizer(() => c.resize({ animation: { duration: 0 } }), { width: c.getWidth(), height: c.getHeight() });
+    const ro = new ResizeObserver(([e]) => {
+      if (e) resizer.observe(e.contentRect.width, e.contentRect.height);
     });
     ro.observe(el);
     const io = new IntersectionObserver(([e]) => setVisible(e.isIntersecting), { rootMargin: '100px' });
@@ -43,6 +117,7 @@ export function useEChart(option: echarts.EChartsCoreOption | null, deps: unknow
     document.addEventListener('visibilitychange', vis);
     return () => {
       ro.disconnect();
+      resizer.dispose();
       io.disconnect();
       document.removeEventListener('visibilitychange', vis);
       c.dispose();
@@ -104,6 +179,35 @@ export function niceMax(v: number): number {
   for (const m of [1, 2, 2.5, 5, 10]) if (v <= m * e) return m * e;
   return 10 * e;
 }
+
+/**
+ * y tick step that splits [0, top] into 4 or 5 equal steps of 1, 2, 2.5, 3 or 5 × 10ⁿ; undefined leaves it to ECharts.
+ * ECharts' own step (splitNumber 4) for a power-of-ten top is 0.3 × 10ⁿ plus a squeezed top tick: 0, 30, 60, 90, 100.
+ * `label` is the axis label format: a 2.5 step is used only where it tells 2.5 from 3 (a format with one decimal
+ * would show 0.25 and 0.75 as "0.3" and "0.8"); then the 5 steps of 2 follow (0, 0.2 … 1).
+ */
+export function yStep(top: number, label?: (v: number) => string): number | undefined {
+  if (!(top > 0) || !Number.isFinite(top)) return undefined;
+  for (const n of [4, 5]) {
+    const step = top / n;
+    const m = step / Math.pow(10, Math.floor(Math.log10(step)));
+    if (label && Math.abs(m - 2.5) < 1e-9 && label(step) === label(step * 1.2)) continue;
+    if ([1, 2, 2.5, 3, 5].some((x) => Math.abs(m - x) < 1e-9)) return step;
+  }
+  return undefined;
+}
+
+/**
+ * Update transition of a TimeSeries. Live charts glide over one data interval so the line scrolls smoothly, but not
+ * while the y scale changes: ECharts moves a label that exists before and after (e.g. "100 ms" when the max goes
+ * 100 → 500) from its old place while new labels appear in place, and every re-render restarts the glide, so on the
+ * 10 s latency chart "100 ms" crawled across "200 ms" for many seconds. The y axis itself always settles in 300 ms.
+ */
+export function tsTransition(live: boolean | undefined, reduced: boolean, intervalMs: number, rescaling: boolean) {
+  const glide = !!live && !rescaling;
+  return { animationDurationUpdate: glide && !reduced ? intervalMs : 300, animationEasingUpdate: glide ? ('linear' as const) : ('cubicOut' as const) };
+}
+export const Y_AXIS_SETTLE = { animationDurationUpdate: 300, animationEasingUpdate: 'cubicOut' } as const;
 
 /** Sticky y-axis maximum: grows immediately, shrinks only after 30 s below 40 %. */
 function useStickyMax(max: number, enabled: boolean): number {
@@ -178,6 +282,10 @@ export function TimeSeries({ series, windowMs = 3600e3, xMin, xMax, live, interv
   const rawMax = Math.max(0, ...visibleSeries.flatMap((s) => s.data.map((d) => (d[1] === null ? 0 : Math.abs(d[1])))));
   const sticky = useStickyMax(rawMax, yMode !== 'percent' && yMax === undefined);
   const top = yMode === 'percent' ? 100 : yMax ?? sticky;
+  // the second after a y rescale uses the short transition (tsTransition), also for re-renders right after it
+  const scale = useRef({ top, at: 0 });
+  if (scale.current.top !== top) scale.current = { top, at: now };
+  const rescaling = now - scale.current.at < 1000;
 
   // gaps longer than 3 steps become hatched bands
   const gaps = useMemo(() => {
@@ -205,8 +313,7 @@ export function TimeSeries({ series, windowMs = 3600e3, xMin, xMax, live, interv
     const o: any = {
       animation: !reduced,
       animationDuration: first.current ? 420 : 0,
-      animationDurationUpdate: live && !reduced ? intervalMs : 300,
-      animationEasingUpdate: live ? 'linear' : 'cubicOut',
+      ...tsTransition(live, reduced, intervalMs, rescaling),
       grid: { left: 8, right: 12, top: 14, bottom: zoomStrip ? 40 : 4, containLabel: true },
       tooltip: {
         trigger: 'axis',
@@ -263,7 +370,8 @@ export function TimeSeries({ series, windowMs = 3600e3, xMin, xMax, live, interv
         min: mirrored ? -top : 0,
         max: top,
         splitNumber: 4,
-        interval: mirrored ? top / 2 : undefined,
+        interval: mirrored ? top / 2 : yStep(top, af),
+        ...Y_AXIS_SETTLE,
         axisLine: { show: false },
         axisTick: { show: false },
         splitLine: { lineStyle: { color: t.grid, width: 1 } },
@@ -332,7 +440,7 @@ export function TimeSeries({ series, windowMs = 3600e3, xMin, xMax, live, interv
     }
     return o;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [series, min, max, top, t, thresholds, mirrored, live, intervalMs, zoomStrip, gaps, markers, reduced]);
+  }, [series, min, max, top, rescaling, t, thresholds, mirrored, live, intervalMs, zoomStrip, gaps, markers, reduced]);
 
   const { ref, chart } = useEChart(option, [option], {
     onInit: (c) => {

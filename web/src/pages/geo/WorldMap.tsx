@@ -3,11 +3,12 @@
 // Reusable (e.g. as an Overview widget): knows no API, only normalised points.
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { CircleSlash, Crosshair, Minus, Plus } from 'lucide-react';
-import { echarts, hexA } from '@/components/ui';
+import { chartResizer, echarts, hexA } from '@/components/ui';
 import { useChartTheme, type ChartTheme } from '@/lib/chartTheme';
 import { reducedMotion } from '@/lib/prefs';
 import * as f from '@/lib/format';
 import { BOUNDS, MAP_NAME, ensureWorld, flowSeconds, graticule, landDots } from './worldData';
+import { bottomLabelBox, pickLabels, rightLabelBox, type Box } from './labels';
 import { t, useLocale } from '@/i18n';
 
 export type PointKind = 'http' | 'direct' | 'outbound';
@@ -171,18 +172,44 @@ export function WorldMap({ points, server, tunnel, tunnelTile = true, loops, fli
     cl = [...inC.slice(0, TOTAL_MARKERS - outC.length), ...outC];
     for (const o of outC) o.offset = inC.some((i) => Math.hypot(i.px[0] - o.px[0], i.px[1] - o.px[1]) < 14 * s);
     clusters.current = cl;
-    const labelled = new Set([...cl].sort((a, b) => b.n - a.n).slice(0, 8).map((x) => x.key));
     const showAllLabels = zoom >= 3;
 
     const dimmed = (x: Cluster) => !!p.highlightOwner && !x.members.some((m) => m.owners?.includes(p.highlightOwner!));
     const inSize = (n: number) => Math.min(28, 2 * (2.2 + 0.75 * Math.sqrt(n))) * s;
     const outSize = (n: number) => Math.min(30, 5 + 1.5 * Math.sqrt(n)) * s * 1.15;
+    // symbol size of a cluster in its marker series (m-http, m-direct, m-approx, m-out, m-outapprox below)
+    const markSize = (x: Cluster) => (x.kind === 'outbound' ? outSize(x.n) * (x.approx ? 1.7 : 1) : x.approx ? inSize(x.n) + 2 * s : inSize(x.n) * (x.kind === 'direct' ? 1.25 : 1));
+    const labelRich = { a: { color: th.text2, fontFamily: th.fontMono, fontSize: 10 * s, fontWeight: 500 }, b: { color: th.text3, fontFamily: th.fontMono, fontSize: 10 * s } };
+    const labelText = (x: Cluster) => `{a|${(x.members.length > 1 ? t('{n} locations', { n: x.members.length }) : x.approx ? x.members[0].country ?? '' : x.members[0].city ?? x.members[0].country ?? '').replace(/[{}|]/g, '')}} {b|${f.count(x.n)}}`;
+    const srvRich = { a: { color: th.text1, fontFamily: th.fontMono, fontSize: 10 * s, fontWeight: 500 }, b: { color: th.text3, fontFamily: th.fontMono, fontSize: 10 * s } };
+    const srvText = p.server ? `{a|${p.server.label.split(' · ')[0].replace(/[{}|]/g, '')}} {b|${(p.server.label.split(' · ')[1] ?? '').replace(/[{}|]/g, '')}}` : '';
+    const textSize = (text: string, rich: typeof labelRich) => echarts.format.getTextRect(text, undefined, undefined, undefined, undefined, rich);
+    // Labels: the 8 largest clusters (from zoom 3 all), largest first; one that would overlap the server marker, the
+    // server label or a larger cluster's label stays hidden (the tooltip still names it)
+    const reserved: Box[] = [];
+    if (srvPx) {
+      const r = textSize(srvText, srvRich);
+      reserved.push({ x: srvPx[0] - 6 * s, y: srvPx[1] - 6 * s, w: 12 * s, h: 12 * s }, bottomLabelBox(srvPx, 12 * s, 10, r.width, r.height));
+    }
+    const labelled =
+      p.labels === false
+        ? new Set<string>()
+        : pickLabels(
+            [...cl]
+              .sort((a, b) => b.n - a.n)
+              .slice(0, showAllLabels ? cl.length : 8)
+              .map((x) => {
+                const r = textSize(labelText(x), labelRich);
+                return { key: x.key, box: rightLabelBox(x.px, markSize(x), 6, r.width, r.height, x.offset ? 8 * s : 0) };
+              }),
+            reserved,
+          );
     const labelOf = (x: Cluster) => ({
-      show: p.labels !== false && (showAllLabels || labelled.has(x.key)),
-      formatter: `{a|${(x.members.length > 1 ? t('{n} locations', { n: x.members.length }) : x.approx ? x.members[0].country ?? '' : x.members[0].city ?? x.members[0].country ?? '').replace(/[{}|]/g, '')}} {b|${f.count(x.n)}}`,
+      show: labelled.has(x.key),
+      formatter: labelText(x),
       position: 'right',
       distance: 6,
-      rich: { a: { color: th.text2, fontFamily: th.fontMono, fontSize: 10 * s, fontWeight: 500 }, b: { color: th.text3, fontFamily: th.fontMono, fontSize: 10 * s } },
+      rich: labelRich,
     });
     const item = (x: Cluster, size: number, extra: any = {}) => ({ value: [x.lon, x.lat], symbolSize: size, key: x.key, label: labelOf(x), itemStyle: { opacity: dimmed(x) ? 0.2 : 1 }, ...extra });
 
@@ -272,7 +299,7 @@ export function WorldMap({ points, server, tunnel, tunnelTile = true, loops, fli
         id: 'srv', type: 'scatter', coordinateSystem: 'geo', z: 13, symbol: 'circle', symbolSize: 12 * s,
         itemStyle: { color: 'transparent', borderColor: th.mapServer, borderWidth: 1.5 },
         tooltip: { formatter: () => `<div class="cc-ctip"><div style="color:var(--cc-text-1)">${esc(p.server!.label)}</div><div style="color:var(--cc-text-3)">${esc(t('Location from settings'))}</div></div>` },
-        label: { show: true, position: 'bottom', distance: 10, formatter: `{a|${p.server!.label.split(' · ')[0].replace(/[{}|]/g, '')}} {b|${(p.server!.label.split(' · ')[1] ?? '').replace(/[{}|]/g, '')}}`, rich: { a: { color: th.text1, fontFamily: th.fontMono, fontSize: 10 * s, fontWeight: 500 }, b: { color: th.text3, fontFamily: th.fontMono, fontSize: 10 * s } } },
+        label: { show: true, position: 'bottom', distance: 10, formatter: srvText, rich: srvRich },
         data: [srv],
       });
       series.push({ id: 'srv-c', type: 'scatter', coordinateSystem: 'geo', silent: true, z: 14, symbol: 'circle', symbolSize: 4 * s, itemStyle: { color: th.mapServer }, data: [srv] });
@@ -315,13 +342,16 @@ export function WorldMap({ points, server, tunnel, tunnelTile = true, loops, fli
         renderRef.current();
       } else props.current.onPointClick?.(cl.members[0]);
     });
-    let rt: ReturnType<typeof setTimeout> | null = null;
-    const ro = new ResizeObserver(() => {
-      if (rt) clearTimeout(rt);
-      rt = setTimeout(() => {
+    // follows the container's size, also right after a size transition (shared scheduling with useEChart)
+    const resizer = chartResizer(
+      () => {
         c.resize({ animation: { duration: 0 } });
         renderRef.current();
-      }, 100);
+      },
+      { width: c.getWidth(), height: c.getHeight() },
+    );
+    const ro = new ResizeObserver(([e]) => {
+      if (e) resizer.observe(e.contentRect.width, e.contentRect.height);
     });
     ro.observe(el.current!);
     const vis = () => !document.hidden && renderRef.current();
@@ -329,6 +359,7 @@ export function WorldMap({ points, server, tunnel, tunnelTile = true, loops, fli
     renderRef.current();
     return () => {
       ro.disconnect();
+      resizer.dispose();
       document.removeEventListener('visibilitychange', vis);
       if (roamT) clearTimeout(roamT);
       c.dispose();

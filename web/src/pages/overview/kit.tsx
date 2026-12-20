@@ -90,7 +90,7 @@ export function KpiTile({ label, pill, value, spark, sub, live = true, stale, st
     <Panel headless live={live} stale={stale} staleTs={staleTs} onClick={onClick} className="h-full" bodyClassName="!p-0 flex min-h-0" style={stack ? { minHeight: '7.25rem' } : undefined}>
       <div className="@container flex min-h-0 w-full">
         <div className={`grid min-h-0 w-full grid-rows-[1rem_minmax(0,1fr)_auto] gap-x-3 px-4 py-3 ${!(spark || aside) ? 'grid-cols-1' : wideValue ? 'grid-cols-[minmax(0,1fr)_42%] @max-[24rem]:grid-cols-1' : 'grid-cols-[minmax(0,1fr)_42%] @max-[12rem]:grid-cols-1'}`}>
-          <div className="col-span-full flex min-w-0 items-center gap-2">
+          <div className="ov-kpi-head col-span-full flex min-w-0 items-center gap-2">
             <span className="label-micro truncate">{label}</span>
             {stale && staleTs ? <Pill tone="warn" className="ml-auto">{t('As of {time}', { time: f.time(staleTs) })}</Pill> : pill ? <span className="ml-auto flex-none">{pill}</span> : null}
           </div>

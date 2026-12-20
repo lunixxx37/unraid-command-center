@@ -14,7 +14,7 @@ import { rangeLabel } from '../../data/range';
 import type { Range } from '@/lib/series';
 import type { Design, ItemId, WidgetItem } from '../../model/types';
 import type { Option, OptionsContext, SettingDef, WidgetType } from '../../widgets/types';
-import { LinkButton, SegField, SwitchField, TextField, segFits } from './controls';
+import { LinkButton, SegField, SwitchField, TextField, segRow, type SegLayout } from './controls';
 import { Row, Section } from './parts';
 import { concreteColor, isMixed, panelContrast, rolesOf, shared, themeSwatches, useRecentColors, type Mixed } from './shared';
 
@@ -144,15 +144,17 @@ export function SettingsTab({ targets, tab, memoryKey, design, dashboardId }: { 
   const def0 = targets[0].def;
   const variantValue = shared(targets.map((x) => x.variant));
   const variantOptions = toSelectOptions(def0.variants);
+  // up to 4 variants as segments sized so every label stays readable, else (or when they cannot fit) a Select
+  const variantSeg = variantOptions.length <= 4 ? segRow(variantOptions.map((o) => o.label)) : null;
 
   return (
     <>
       {variantChoice && (
         <Section memoryKey={memoryKey} title={t('Display')}>
-          <Row label={t('Variant')} stacked={variantOptions.length <= 4 && !segFits(variantOptions.map((o) => o.label))} modified={targets.some((x) => x.item.variant !== undefined && x.item.variant !== def0.variants[0]?.value)} onReset={() => setVariant(def0.variants[0]?.value ?? '')}>
+          <Row label={t('Variant')} stacked={!!variantSeg?.stacked} modified={targets.some((x) => x.item.variant !== undefined && x.item.variant !== def0.variants[0]?.value)} onReset={() => setVariant(def0.variants[0]?.value ?? '')}>
             {(lid) =>
-              variantOptions.length <= 4 ? (
-                <SegField labelledBy={lid} value={isMixed(variantValue) ? null : variantValue} options={variantOptions.map((o) => ({ value: o.value, label: o.label }))} onChange={setVariant} />
+              variantSeg && variantSeg.layout !== 'select' ? (
+                <SegField labelledBy={lid} value={isMixed(variantValue) ? null : variantValue} options={variantOptions.map((o) => ({ value: o.value, label: o.label }))} onChange={setVariant} wrap={variantSeg.layout === 'wrap'} />
               ) : (
                 <Select labelledBy={lid} label={t('Variant')} className="w-full" value={isMixed(variantValue) ? null : variantValue} placeholder={t('Mixed')} options={variantOptions} onChange={setVariant} />
               )
@@ -204,15 +206,11 @@ interface SettingRowProps {
 function SettingRow(p: SettingRowProps) {
   const { sd } = p;
   const c = sd.control;
-  const stacked =
-    c.kind === 'markdown' ||
-    c.kind === 'threshold' ||
-    (c.kind === 'text' && !!c.multiline) ||
-    c.kind === 'multi' ||
-    (c.kind === 'segmented' && c.options.length <= 4 && !segFits(c.options.map((o) => t(o.label))));
+  const seg = c.kind === 'segmented' && c.options.length <= 4 ? segRow(c.options.map((o) => t(o.label))) : null;
+  const stacked = c.kind === 'markdown' || c.kind === 'threshold' || (c.kind === 'text' && !!c.multiline) || c.kind === 'multi' || !!seg?.stacked;
   return (
     <Row label={t(sd.label)} modified={p.modified} onReset={p.onReset} help={sd.help ? t(sd.help) : undefined} stacked={stacked}>
-      {(lid) => <SettingControl {...p} labelId={lid} />}
+      {(lid) => <SettingControl {...p} labelId={lid} segLayout={seg?.layout ?? 'select'} />}
     </Row>
   );
 }
@@ -221,7 +219,7 @@ function num(v: unknown, fallback: number): number {
   return typeof v === 'number' && Number.isFinite(v) ? v : fallback;
 }
 
-function SettingControl({ sd, value, onChange, design, settings, docRange, recent, onRecent, labelId }: SettingRowProps & { labelId: string }): ReactNode {
+function SettingControl({ sd, value, onChange, design, settings, docRange, recent, onRecent, labelId, segLayout }: SettingRowProps & { labelId: string; segLayout: SegLayout }): ReactNode {
   const c = sd.control;
   const mixed = isMixed(value);
   const label = t(sd.label);
@@ -232,8 +230,8 @@ function SettingControl({ sd, value, onChange, design, settings, docRange, recen
       const v = mixed ? null : typeof value === 'string' ? value : value === undefined || value === null ? null : String(value);
       // a stored value the list no longer offers stays visible as "<value> · missing"
       if (v !== null && !opts.some((o) => o.value === v)) opts.push({ value: v, label: t('{name} · missing', { name: v }), tone: 'warn' });
-      if (c.kind === 'segmented' && opts.length <= 4) {
-        return <SegField labelledBy={labelId} value={v} options={opts.map((o) => ({ value: o.value, label: o.label, disabled: o.disabled }))} onChange={onChange} />;
+      if (c.kind === 'segmented' && opts.length <= 4 && segLayout !== 'select') {
+        return <SegField labelledBy={labelId} value={v} options={opts.map((o) => ({ value: o.value, label: o.label, disabled: o.disabled }))} onChange={onChange} wrap={segLayout === 'wrap'} />;
       }
       return <Select labelledBy={labelId} label={label} className="w-full" value={v} placeholder={mixed ? t('Mixed') : t('None')} options={opts} onChange={onChange} />;
     }

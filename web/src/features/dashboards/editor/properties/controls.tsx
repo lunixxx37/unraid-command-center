@@ -31,14 +31,21 @@ export interface SegFieldProps<T extends string> {
   labelledBy?: string;
   /** stretch over the row (default true) */
   full?: boolean;
+  /**
+   * segments sized to their labels instead of equal shares, long labels wrap onto a second line instead of being
+   * cut off (segLayout 'wrap'; needs `full`)
+   */
+  wrap?: boolean;
   disabled?: boolean;
   /** pointer / focus is on an option that is not the current value (preview notes); null when it leaves */
   onPreview?: (value: T | null) => void;
   className?: string;
 }
 
-export function SegField<T extends string>({ value, options, onChange, label, labelledBy, full = true, disabled, onPreview, className = '' }: SegFieldProps<T>) {
+export function SegField<T extends string>({ value, options, onChange, label, labelledBy, full = true, wrap: wrapLabels = false, disabled, onPreview, className = '' }: SegFieldProps<T>) {
   const wrap = useRef<HTMLDivElement>(null);
+  // content-sized grid tracks: a short label keeps its one line, the long one gets the rest and wraps
+  const fitted = wrapLabels && full;
   const [thumb, setThumb] = useState<{ left: number; width: number } | null>(null);
   const index = options.findIndex((o) => o.value === value);
   const focusIndex = index >= 0 ? index : Math.max(0, options.findIndex((o) => !o.disabled));
@@ -55,7 +62,7 @@ export function SegField<T extends string>({ value, options, onChange, label, la
     const ro = new ResizeObserver(measure);
     ro.observe(el);
     return () => ro.disconnect();
-  }, [value, options.length]);
+  }, [value, options.length, fitted]);
 
   const move = (from: number, dir: 1 | -1) => {
     for (let i = 1; i <= options.length; i++) {
@@ -88,7 +95,7 @@ export function SegField<T extends string>({ value, options, onChange, label, la
       aria-labelledby={labelledBy}
       aria-disabled={disabled || undefined}
       data-cc-keys=""
-      className={`cc-seg ${full ? 'flex w-full min-w-0' : ''} ${disabled ? 'opacity-45' : ''} ${className}`}
+      className={`cc-seg ${fitted ? 'grid w-full min-w-0 grid-flow-col auto-cols-auto' : full ? 'flex w-full min-w-0' : ''} ${disabled ? 'opacity-45' : ''} ${className}`}
       onKeyDown={onKeyDown}
       onPointerLeave={() => onPreview?.(null)}
     >
@@ -105,8 +112,8 @@ export function SegField<T extends string>({ value, options, onChange, label, la
             data-value={o.value}
             tabIndex={i === focusIndex ? 0 : -1}
             disabled={disabled || o.disabled}
-            className={`${full ? 'min-w-0 flex-1' : ''} inline-flex items-center justify-center gap-1 truncate disabled:opacity-45 [&>svg]:size-3.5 ${checked ? 'text-fg-1' : value === null ? 'text-fg-3' : ''}`}
-            style={{ height: '1.375rem', padding: '0 0.5rem' }}
+            className={`${fitted ? 'whitespace-normal text-center leading-tight text-balance' : `${full ? 'min-w-0 flex-1' : ''} truncate`} inline-flex items-center justify-center gap-1 disabled:opacity-45 [&>svg]:size-3.5 ${checked ? 'text-fg-1' : value === null ? 'text-fg-3' : ''}`}
+            style={fitted ? { height: 'auto', minHeight: '1.375rem', padding: '0.1875rem 0.5rem' } : { height: '1.375rem', padding: '0 0.5rem' }}
             onClick={() => !checked && onChange(o.value)}
             onPointerEnter={() => onPreview?.(checked ? null : o.value)}
             onFocus={() => onPreview?.(checked ? null : o.value)}
@@ -135,6 +142,51 @@ export function SegField<T extends string>({ value, options, onChange, label, la
 export function segFits(labels: readonly string[], width = 176): boolean {
   const text = labels.reduce((n, l) => n + l.length * 6.4, 0);
   return text + labels.length * 16 + 6 <= width;
+}
+
+/** Width estimate of segFits: 6.4 px per character of the 12 px label, 16 px segment padding, 6 px control frame. */
+const SEG_CHAR = 6.4;
+const SEG_PAD = 16;
+const SEG_FRAME = 6;
+/** control column beside the row label, and the full row width a stacked control gets */
+const SEG_INLINE_W = 176;
+const SEG_STACKED_W = 288;
+
+/** Narrowest segment (padding included) that shows the label in at most two lines, breaking between words only. */
+function twoLineWidth(label: string): number {
+  const words = label.trim().split(/\s+/);
+  let chars = label.length;
+  for (let i = 1; i < words.length; i++) chars = Math.min(chars, Math.max(words.slice(0, i).join(' ').length, words.slice(i).join(' ').length));
+  return chars * SEG_CHAR + SEG_PAD;
+}
+
+export type SegLayout = 'equal' | 'wrap' | 'select';
+
+/**
+ * How a segmented choice with these (translated) labels fits a control `width` px wide. SegField gives every
+ * segment an equal share, so a single long label ("Compact stat with sparkline") is cut off even when the sum of
+ * all labels would fit:
+ * - 'equal': the longest label fits an equal share on one line (the usual look);
+ * - 'wrap': segments sized to their labels, long labels wrap onto a second line (SegField `wrap`);
+ * - 'select': not even that fits (long single words, e.g. German): the caller shows a Select instead.
+ */
+export function segLayout(labels: readonly string[], width: number): SegLayout {
+  if (!labels.length) return 'equal';
+  const longest = Math.max(...labels.map((l) => l.length));
+  if (labels.length * (longest * SEG_CHAR + SEG_PAD) + SEG_FRAME <= width) return 'equal';
+  if (labels.reduce((n, l) => n + twoLineWidth(l), 0) + SEG_FRAME <= width) return 'wrap';
+  return 'select';
+}
+
+/**
+ * Placement of a segmented choice in a panel row: beside its label while the labels fit the 176 px column (segFits),
+ * else stacked under it (288 px), with the segment layout for that width. With layout 'select' the caller shows a
+ * Select, which stays beside its label like every Select (`stacked` false), so no label is ever truncated.
+ */
+export function segRow(labels: readonly string[]): { stacked: boolean; layout: SegLayout } {
+  if (segFits(labels, SEG_INLINE_W)) return { stacked: false, layout: segLayout(labels, SEG_INLINE_W) };
+  const layout = segLayout(labels, SEG_STACKED_W);
+  return { stacked: layout !== 'select', layout };
 }
 
 // ---------------------------------------------------------------------------------------------------------------

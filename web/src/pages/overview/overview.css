@@ -29,11 +29,25 @@ html[data-motion="reduced"] .ov-item > .cc-panel { animation: none; }
 .react-grid-item.react-draggable-dragging .widget-head { cursor: grabbing; }
 .react-grid-item.react-draggable-dragging > .cc-panel { animation: none; }
 
+/* Tool cluster (gear, hide) in the top right corner. --ov-tools-w is the width it covers from the item's right edge
+   plus one inset of air: n buttons of --ov-tool, each with 2px of gap/padding. */
+.ov-item {
+  --ov-tools-inset: 0.375rem;
+  --ov-tool: 1.75rem; /* = .cc-iconbtn */
+  --ov-tools-n: 1;
+  --ov-tools-w: calc(2 * var(--ov-tools-inset) + var(--ov-tools-n) * (var(--ov-tool) + 2px));
+}
+.ov-item:has(> .ov-tools > :nth-child(2)) { --ov-tools-n: 2; }
+@media (pointer: coarse) { .ov-item { --ov-tool: 2.75rem; } }
 .ov-tools {
-  position: absolute; right: 0.375rem; top: 0.375rem; z-index: 6;
+  position: absolute; right: var(--ov-tools-inset); top: var(--ov-tools-inset); z-index: 6;
   display: flex; gap: 2px; padding: 1px;
   background: var(--cc-surface-3); border-radius: var(--cc-radius-sm); box-shadow: var(--cc-shadow-popover);
 }
+/* While the cluster is shown, headers end before it: badges, legends and stale pills shift left, titles truncate. */
+.ov-item:has(> .ov-tools) > .cc-panel > .cc-panel-head { padding-right: var(--ov-tools-w); }
+/* KPI tile header row sits inside the tile's 1rem side padding (px-4) */
+.ov-item:has(> .ov-tools) .ov-kpi-head { padding-right: calc(var(--ov-tools-w) - 1rem); }
 .ov-size {
   position: absolute; right: 1.5rem; bottom: 1.25rem; z-index: 6; pointer-events: none;
   padding: 0.125rem 0.5rem; border-radius: var(--cc-radius-sm);

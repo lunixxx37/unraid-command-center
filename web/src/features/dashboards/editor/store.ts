@@ -877,7 +877,9 @@ export const useEditor = create<FullEditorStore>((set, get) => {
       const name = presetName(presetId, s.customPresets);
       if (!commit(t('Apply preset ‘{name}’', { name }), next)) return;
       const after = get().doc;
+      // keyed: the next preset replaces these toasts (an older preset's Undo is a no-op once the doc moved on)
       toast({
+        key: 'cd-preset-applied',
         tone: 'info',
         title: t('Preset ‘{name}’ applied', { name }),
         action: {
@@ -890,6 +892,7 @@ export const useEditor = create<FullEditorStore>((set, get) => {
       const n = ops.colorOverrideCount(next);
       if (n > 0) {
         toast({
+          key: 'cd-color-overrides',
           tone: 'info',
           title: tn(n, '{n} widget keeps its own colours', '{n} widgets keep their own colours'),
           action: { label: t('Reset them'), onClick: () => get().resetColorOverrides() },

@@ -14,6 +14,13 @@ vi.mock('../../widgets/registry', async () => {
   };
 });
 
+// the real toast, observed (keys of the preset toasts)
+vi.mock('@/components/ui/overlay', async (orig) => {
+  const m = await orig<typeof import('@/components/ui/overlay')>();
+  return { ...m, toast: vi.fn(m.toast) };
+});
+
+import { toast } from '@/components/ui/overlay';
 import { useAuth } from '@/lib/api';
 import { newDoc, newWidget } from '../../model/defaults';
 import type { DashboardDoc, DashboardMeta } from '../../model/types';
@@ -371,5 +378,15 @@ describe('editor store', () => {
     useEditor.getState().updateDesign({ radius: 4 }, { coalesceKey: 'r' });
     expect(useEditor.getState().past).toHaveLength(2);
     void lookup;
+  });
+
+  it('preset toasts are keyed, so the next preset replaces them instead of stacking', async () => {
+    await useEditor.getState().open(ID);
+    useEditor.getState().updateWidget(first(), { appearance: { accent: 'role:primary' } });
+    vi.mocked(toast).mockClear();
+    useEditor.getState().applyPreset('aurora');
+    useEditor.getState().applyPreset('cyber-blue');
+    const keys = vi.mocked(toast).mock.calls.map(([x]) => x.key);
+    expect(keys).toEqual(['cd-preset-applied', 'cd-color-overrides', 'cd-preset-applied', 'cd-color-overrides']);
   });
 });

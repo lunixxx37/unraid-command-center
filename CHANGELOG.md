@@ -8,6 +8,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ### Fixed
 
 - Glass surfaces (drawers, dialogs, popovers, the top status bar and the presentation-mode controls) had no blur in Chrome, Edge and other Chromium browsers, so page content showed through sharply. The CSS minifier treated `backdrop-filter` and `-webkit-backdrop-filter` as duplicates and kept only the prefixed one; the build now has explicit browser targets and keeps both.
+- Charts: after a change of the y-axis maximum (for example the Latency chart going from 100 to 500 ms), old axis labels no longer crawl across the new ones for several seconds; the axis settles in 300 ms. Power-of-ten and percent axes use even steps (0/25/50/75/100 instead of 0/30/60/90/100). Also applies to Custom Dashboard charts.
+- Charts follow size changes of their container frame by frame, so they no longer keep the old width for a moment after a layout change such as the editor's Desktop/Tablet/Mobile switch.
+- Geo Map: cluster labels no longer overlap each other or the server marker, and the last timeline label is no longer clipped.
+- Toasts with the same text (or the same key) replace each other instead of stacking; applying several theme presets in a row shows one "Preset … applied" toast.
+- Presentation mode: the critical-alert banner no longer repeats the container name when the alert title already contains it.
+- Custom Dashboard properties: long variant names such as "Compact stat with sparkline" wrap instead of being cut off.
+- Overview edit mode: the gear and close buttons no longer cover the status badges in widget headers.
 
 ## [0.2.0] – 2026-12-19
 

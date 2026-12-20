@@ -4,7 +4,7 @@
 // Colours come from the scoped chart theme (useChartTheme) and the stored colour references.
 // Tooltips are built as DOM nodes with textContent: series names (container, VM names) are never parsed as HTML.
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { echarts, hatchPattern, Legend, niceMax, useEChart, useHidden } from '@/components/ui/charts';
+import { echarts, hatchPattern, Legend, niceMax, tsTransition, useEChart, useHidden, yStep, Y_AXIS_SETTLE } from '@/components/ui/charts';
 import { hexA } from '@/components/ui/Sparkline';
 import { useChartTheme } from '@/lib/chartTheme';
 import { reducedMotion } from '@/lib/prefs';
@@ -310,6 +310,11 @@ export const DashChart = memo(function DashChart(props: DashChartProps) {
   const sticky = useStickyMax(rawMax, !fixedScale && yMode !== 'percent');
   const top = fixedScale ? (style.yMax ?? 100) : yMode === 'percent' ? 100 : sticky;
   const bottom = mirrored ? -top : fixedScale ? (style.yMin ?? 0) : 0;
+  // the second after a y rescale uses the short transition (see tsTransition in components/ui/charts)
+  const scale = useRef({ top, at: 0 });
+  const nowMs = Date.now();
+  if (scale.current.top !== top) scale.current = { top, at: nowMs };
+  const rescaling = nowMs - scale.current.at < 1000;
 
   const main = series.find((s) => s.main) ?? series[0];
   const gaps = useMemo(() => (main ? findGaps(main.data, stepMs, live ? null : min) : []), [main, stepMs, live, min]);
@@ -331,8 +336,7 @@ export const DashChart = memo(function DashChart(props: DashChartProps) {
     const out: echarts.EChartsCoreOption & { series: Record<string, unknown>[] } = {
       animation: animate,
       animationDuration: animate && first.current ? 420 : 0,
-      animationDurationUpdate: animate ? (live ? intervalMs : 300) : 0,
-      animationEasingUpdate: live ? 'linear' : 'cubicOut',
+      ...(animate ? tsTransition(live, false, intervalMs, rescaling) : { animationDurationUpdate: 0, animationEasingUpdate: 'cubicOut' as const }),
       grid: { left: 8, right: 12, top: 14, bottom: zoomStrip ? 40 : 4, containLabel: true },
       tooltip: {
         show: interactive,
@@ -360,7 +364,8 @@ export const DashChart = memo(function DashChart(props: DashChartProps) {
         min: bottom,
         max: top,
         splitNumber: 4,
-        interval: mirrored ? top / 2 : undefined,
+        interval: mirrored ? top / 2 : bottom === 0 ? yStep(top, af) : undefined,
+        ...(animate ? Y_AXIS_SETTLE : {}),
         axisLine: { show: false },
         axisTick: { show: false },
         splitLine: { show: style.grid, lineStyle: { color: theme.grid, width: 1 } },
@@ -419,7 +424,7 @@ export const DashChart = memo(function DashChart(props: DashChartProps) {
     }
     return out;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [series, lineData, colors, min, max, top, bottom, theme, style, thresholds, mirrored, live, intervalMs, zoomStrip, gaps, markers, reduced, interactive, hidden, locale]);
+  }, [series, lineData, colors, min, max, top, bottom, rescaling, theme, style, thresholds, mirrored, live, intervalMs, zoomStrip, gaps, markers, reduced, interactive, hidden, locale]);
 
   // Merge updates keep the smooth live animation; when the set of series changes (fewer containers, live head
   // gone) the option is replaced instead, otherwise ECharts would keep the removed series.

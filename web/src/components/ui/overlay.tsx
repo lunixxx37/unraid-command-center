@@ -298,12 +298,20 @@ interface ToastBase {
   duration?: number;
   /** pause the timer while the toast is hovered or focused; default true when an action is given */
   holdOnHover?: boolean;
+  /**
+   * Toasts with the same key replace each other ("Preset ‘…’ applied" after another preset). Without a key, a
+   * toast with the same tone, title and detail as one on screen replaces it. The new toast (its action, its
+   * timer) wins and is added at the end, so it is announced again like any new toast.
+   */
+  key?: string;
 }
 /** `title` is the established name; `message` is accepted as an alias. */
 export type ToastInput = ToastBase & ({ title: string; message?: never } | { message: string; title?: never });
 
 interface Toast {
   id: number;
+  /** identity for replacing (see ToastBase.key) */
+  key: string;
   tone: ToastTone;
   title: string;
   detail?: string;
@@ -325,10 +333,14 @@ const useToasts = create<{ list: Toast[]; push: (t: ToastInput) => number; drop:
       const id = Date.now() + Math.random();
       const tone = input.tone ?? 'info';
       const title = input.title ?? input.message ?? '';
-      const next: Toast = { id, tone, title, detail: input.detail, action: input.action, hold: input.holdOnHover ?? !!input.action };
-      const list = [...get().list, next];
-      // keep at most three; dropped ones lose their timers
-      for (const old of list.slice(0, Math.max(0, list.length - 3))) {
+      const key = input.key !== undefined ? `k:${input.key}` : `t:${tone}\u0000${title}\u0000${input.detail ?? ''}`;
+      const next: Toast = { id, key, tone, title, detail: input.detail, action: input.action, hold: input.holdOnHover ?? !!input.action };
+      // a toast with the same key (or the same text) is replaced instead of stacking a duplicate
+      const cur = get().list;
+      const replaced = cur.filter((x) => x.key === key);
+      const list = [...cur.filter((x) => x.key !== key), next];
+      // keep at most three; replaced and dropped ones lose their timers
+      for (const old of [...replaced, ...list.slice(0, Math.max(0, list.length - 3))]) {
         const tm = timers.get(old.id);
         if (tm?.handle) clearTimeout(tm.handle);
         timers.delete(old.id);
@@ -360,6 +372,7 @@ const useToasts = create<{ list: Toast[]; push: (t: ToastInput) => number; drop:
 
 /**
  * Shows a toast and returns its id (for dismissToast). Backwards compatible with `{ tone, title, detail }`.
+ * A toast with the same `key` or the same text as one on screen replaces it (see ToastBase.key).
  * While a dashboard is presented (shell state `presenting`) toasts are dropped, not queued (Custom Dashboard
  * spec §10.2: a wall display has no reader for them); the call then returns -1.
  */
