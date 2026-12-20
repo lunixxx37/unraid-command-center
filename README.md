@@ -23,6 +23,10 @@ Hardware, storage, network traffic, Docker containers, VMs, logs, Geo-IP access 
 
 </div>
 
+https://github.com/user-attachments/assets/26ac2408-dc13-4a52-a991-3b803bca89e3
+
+<p align="center"><sub>45-second tour, recorded live on a real Unraid server (personal names and addresses are masked).</sub></p>
+
 > [!NOTE]
 > **Status: beta (0.x).** The Command Center runs daily on the author's Unraid 7.3 server and is tested against real data, but it has not yet been tested on a wide range of hardware. Please report what does not work on yours.
 
