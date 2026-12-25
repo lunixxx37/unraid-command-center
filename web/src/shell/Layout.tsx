@@ -9,6 +9,7 @@ import { Palette, openPalette } from './Palette';
 import { ALL_NAV } from './nav';
 import { useShell, effectiveSidebarOverride } from './shellStore';
 import { useWallDisplay } from './useWallDisplay';
+import { PageErrorBoundary } from './PageErrorBoundary';
 import { useDashboardSummarySync } from '@/features/dashboards/summary';
 import { useLiveMeta, reconnectNow, setPaused, useNowCoarse, connect, disconnect } from '@/lib/live';
 import { useMedia } from '@/lib/hooks';
@@ -139,7 +140,9 @@ export function Layout() {
           {!presenting && <ConnectionBanner />}
           <Suspense fallback={<Skeleton className="h-64" />}>
             <div key={loc.pathname}>
-              <Outlet />
+              <PageErrorBoundary>
+                <Outlet />
+              </PageErrorBoundary>
             </div>
           </Suspense>
         </main>

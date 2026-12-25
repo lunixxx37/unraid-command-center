@@ -7,6 +7,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 
+- Storage page: on servers that boot from an internal pool, the page crashed with "id duplicates: …" because Unraid lists each boot device twice in `disks.ini`, as a pool member and as the boot device ([#9](https://github.com/lunixxx37/unraid-command-center/issues/9)). Each device now appears once, with a "Boot" tag; device counts, combined disk I/O and disk alerts no longer count it twice. A pool used only for booting shows the usage of the boot partition, and an internal boot device is no longer described as a USB flash drive.
+- An error on one page no longer replaces the whole app. The page shows the error with a Retry button; navigation, status bar and the other pages stay usable.
 - Glass surfaces (drawers, dialogs, popovers, the top status bar and the presentation-mode controls) had no blur in Chrome, Edge and other Chromium browsers, so page content showed through sharply. The CSS minifier treated `backdrop-filter` and `-webkit-backdrop-filter` as duplicates and kept only the prefixed one; the build now has explicit browser targets and keeps both.
 - Charts: after a change of the y-axis maximum (for example the Latency chart going from 100 to 500 ms), old axis labels no longer crawl across the new ones for several seconds; the axis settles in 300 ms. Power-of-ten and percent axes use even steps (0/25/50/75/100 instead of 0/30/60/90/100). Also applies to Custom Dashboard charts.
 - Charts follow size changes of their container frame by frame, so they no longer keep the old width for a moment after a layout change such as the editor's Desktop/Tablet/Mobile switch.

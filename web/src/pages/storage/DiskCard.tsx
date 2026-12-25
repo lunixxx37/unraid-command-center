@@ -8,7 +8,7 @@ import { reducedMotion } from '@/lib/prefs';
 import * as f from '@/lib/format';
 import type { Disk } from '@/shell/types';
 
-export const roleLabel = (d: Disk) => (d.role === 'Parity' ? t('Parity') : d.role === 'Data' ? t('Data disk') : d.role === 'Cache' ? `Pool ${d.pool ?? ''}`.trim() : d.role === 'Flash' ? t('Boot device') : d.role);
+export const roleLabel = (d: Disk) => (d.role === 'Parity' ? t('Parity') : d.role === 'Data' ? t('Data disk') : d.role === 'Cache' ? `Pool ${d.pool ?? ''}`.trim() : d.role === 'Flash' || d.role === 'Boot' ? t('Boot device') : d.role);
 
 export function fillPct(d: Disk): number | null {
   return d.fsSize && d.fsUsed !== null ? (d.fsUsed / d.fsSize) * 100 : null;
@@ -87,6 +87,7 @@ export function DiskCard({ d, spark, onOpen, poolFill }: { d: Disk; spark: { r: 
       <div className="flex flex-wrap items-center gap-2">
         <TempValue d={d} />
         <SmartPill d={d} />
+        {d.boot && <Pill tone="off" icon={false} tip={t('Unraid boots from this disk')}>Boot</Pill>}
         {d.status !== 'DISK_OK' && <Pill tone="crit">{d.status}</Pill>}
         {d.smart?.wear !== null && d.smart?.wear !== undefined && (
           <Pill tone={d.smart.wear >= 90 ? 'crit' : d.smart.wear >= 70 ? 'warn' : 'off'} icon={d.smart.wear >= 70 ? undefined : false} tip={t('NVMe "Percentage Used": share of the rated write endurance specified by the manufacturer')}>

@@ -43,7 +43,8 @@ export const storage: Record<string, string> = {
   // disk card
   Parity: 'Parität',
   'Data disk': 'Datenplatte',
-  'Boot device': 'Boot-Stick',
+  'Boot device': 'Boot-Gerät',
+  'Unraid boots from this disk': 'Unraid startet von diesem Laufwerk',
   'USB flash drives do not report SMART.': 'USB-Sticks liefern kein SMART.',
   'No SMART data from Unraid.': 'Keine SMART-Daten von Unraid.',
   'no SMART': 'kein SMART',

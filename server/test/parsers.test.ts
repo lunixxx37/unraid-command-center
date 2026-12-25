@@ -3,7 +3,7 @@ import { parseSyslogLine } from '../src/logs/sources.js';
 import { classifySyslog, severityFromAppLine, SEV } from '../src/logs/classify.js';
 import { parseNpmAccess } from '../src/access/access.js';
 import { hexToIp, isPrivateIp } from '../src/util/ip.js';
-import { parseSmart } from '../src/collectors/storage.js';
+import { parseSmart, mergeBootSections } from '../src/collectors/storage.js';
 import { parseSockets, parseNetDev } from '../src/collectors/netparse.js';
 import { parseIni, } from '../src/util/fsx.js';
 import { fingerprint } from '../src/util/misc.js';
@@ -116,6 +116,45 @@ Media and Data Integrity Errors:    0
     expect(s.wear).toBe(56);
     expect(s.powerOnHours).toBe(11878);
     expect(s.health).toBe('ok');
+  });
+});
+
+describe('disks.ini', () => {
+  const merge = (text: string) => mergeBootSections(parseIni(text));
+  const sec = (name: string, kv: Record<string, string>) => `["${name}"]\nname="${name}"\n${Object.entries({ status: 'DISK_OK', ...kv }).map(([k, v]) => `${k}="${v}"`).join('\n')}\n`;
+  const usb = sec('flash', { device: 'sda', type: 'Flash', transport: 'usb', fsType: 'vfat', fsSize: '15292816', fsUsed: '2614400' });
+  // Issue #9: mirrored boot pool on two SATA devices, each listed as pool member and as boot device
+  const mirror =
+    sec('boot', { device: 'sdw', type: 'Cache', fsType: 'auto' }) +
+    sec('boot2', { device: 'sdv', type: 'Cache' }) +
+    sec('flash', { device: 'sdw', type: 'Boot', fsType: 'zfs', fsSize: '1000', fsUsed: '250' }) +
+    sec('flash2', { device: 'sdv', type: 'Boot' });
+
+  it('lists each device of a mirrored boot pool once', () => {
+    const r = merge(sec('disk1', { device: 'sdb', type: 'Data' }) + mirror);
+    expect(r.map((x) => [x.name, x.d.device, x.boot])).toEqual([['disk1', 'sdb', null], ['boot', 'sdw', 'flash'], ['boot2', 'sdv', 'flash2']]);
+    expect(new Set(r.map((x) => x.d.device)).size).toBe(r.length);
+  });
+  it('a pool used only for booting shows the usage of the boot partition', () => {
+    const [boot, boot2] = merge(mirror);
+    expect(boot.d).toMatchObject({ type: 'Cache', fsType: 'zfs', fsSize: '1000', fsUsed: '250' });
+    expect(boot2.d.fsSize).toBe('');
+  });
+  it('a pool that also holds data never takes the usage of the boot partition', () => {
+    const flash = sec('flash', { device: 'nvme0n1', type: 'Boot', fsType: 'vfat', fsSize: '4000', fsUsed: '900' });
+    const started = merge(sec('cache', { device: 'nvme0n1', type: 'Cache', bootPool: 'yes', fsType: 'zfs', fsSize: '900000', fsUsed: '1234' }) + flash);
+    expect(started).toHaveLength(1);
+    expect(started[0].d).toMatchObject({ fsType: 'zfs', fsSize: '900000', fsUsed: '1234' });
+    const stopped = merge(sec('cache', { device: 'nvme0n1', type: 'Cache', bootPool: 'yes', fsType: 'zfs' }) + flash);
+    expect(stopped[0].d.fsSize).toBeUndefined();
+  });
+  it('keeps a fault that only the boot section reports', () => {
+    const r = merge(sec('boot', { device: 'sdw', type: 'Cache', color: 'green-on' }) + sec('flash', { device: 'sdw', type: 'Boot', status: 'DISK_DSBL', color: 'red-on' }));
+    expect(r[0].d).toMatchObject({ status: 'DISK_DSBL', color: 'red-on' });
+  });
+  it('leaves a USB flash drive and a boot device without a pool alone, skips empty slots', () => {
+    expect(merge(usb + sec('disk2', { device: '', type: 'Data', status: 'DISK_NP' })).map((x) => [x.name, x.boot])).toEqual([['flash', null]]);
+    expect(merge(sec('flash', { device: 'sdw', type: 'Boot' })).map((x) => [x.name, x.boot])).toEqual([['flash', 'flash']]);
   });
 });
 

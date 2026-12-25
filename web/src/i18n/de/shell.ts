@@ -77,6 +77,8 @@ export const shell: Record<string, string> = {
   'disconnected': 'getrennt',
   'ok': 'ok',
   '{n} critical': '{n} kritisch',
+  'An error occurred while drawing it. The other pages are not affected.': 'Beim Zeichnen ist ein Fehler aufgetreten. Die anderen Seiten sind nicht betroffen.',
+  'This page could not be displayed': 'Diese Seite kann nicht angezeigt werden',
   '{n} warning': '{n} Warnung',
   '{n} warnings': '{n} Warnungen',
   '↑↓ select': '↑↓ wählen',

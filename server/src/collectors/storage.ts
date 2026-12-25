@@ -109,6 +109,34 @@ async function readDiskIo(): Promise<Map<string, { read: number; write: number; 
   return out;
 }
 
+const poolName = (disk: string) => disk.replace(/\d+$/, '') || disk;
+const FS_KEYS = ['fsType', 'fsStatus', 'fsProfile', 'fsSize', 'fsFree', 'fsUsed'];
+
+/**
+ * One entry per physical disk. With internal boot, disks.ini lists a boot device twice: as a member of its pool
+ * (type "Cache") and as the boot device (type "Boot"). The Boot section is folded into the pool section, matched by
+ * device as on Unraid's own Main page. A pool used only for booting has no usage of its own and shows that of the boot
+ * partition; a pool that also holds data (bootPool "yes") never does. `boot` is the name of the Boot section, or null.
+ */
+export function mergeBootSections(ini: Record<string, Record<string, string>>): { name: string; d: Record<string, string>; boot: string | null }[] {
+  const present = Object.entries(ini).filter(([name, d]) => name && d.device && !(d.status ?? '').startsWith('DISK_NP'));
+  const members = present.filter(([, d]) => d.type === 'Cache');
+  const pooled = new Set(members.map(([, d]) => d.device));
+  const holdsData = new Set(members.filter(([, d]) => d.bootPool === 'yes').map(([name]) => poolName(name)));
+  const isTwin = (d: Record<string, string>) => d.type === 'Boot' && pooled.has(d.device);
+  const twins = new Map(present.filter(([, d]) => isTwin(d)).map(([name, d]) => [d.device, { name, d }]));
+  return present
+    .filter(([, d]) => !isTwin(d))
+    .map(([name, d]) => {
+      const twin = d.type === 'Cache' ? twins.get(d.device) : undefined;
+      if (!twin) return { name, d, boot: d.type === 'Boot' ? name : null };
+      const m = { ...d };
+      if (!(Number(d.fsSize) > 0) && !holdsData.has(poolName(name))) for (const k of FS_KEYS) m[k] = twin.d[k] || d[k] || '';
+      if (d.status === 'DISK_OK' && twin.d.status && twin.d.status !== 'DISK_OK') Object.assign(m, { status: twin.d.status, color: twin.d.color ?? d.color });
+      return { name, d: m, boot: twin.name };
+    });
+}
+
 const SAFE_VAR_KEYS = ['NAME', 'version', 'mdState', 'mdResync', 'mdResyncPos', 'mdResyncSize', 'mdResyncDb', 'mdResyncDt', 'mdResyncAction', 'mdResyncCorr', 'sbSynced', 'sbSynced2', 'sbSyncErrs', 'sbSyncExit', 'fsState', 'shareMoverActive', 'mdNumDisabled', 'mdNumInvalid', 'mdNumMissing', 'COMMENT', 'timeZone', 'PORT', 'PORTSSL', 'USE_SSL'];
 export let varIni: Record<string, string> = {};
 let smartCache = new Map<string, { text: string; parsed: SmartInfo }>();
@@ -130,9 +158,8 @@ async function readEmhttp() {
   const smartDir = path.join(config.emhttp, 'smart');
   const sensors = getSensors();
   const disks: any[] = [];
-  for (const [name, d] of Object.entries(ini)) {
-    if (!name || !d.device || (d.status ?? '').startsWith('DISK_NP')) continue;
-    const smartText = await readText(path.join(smartDir, name));
+  for (const { name, d, boot } of mergeBootSections(ini)) {
+    const smartText = (await readText(path.join(smartDir, name))) || (boot && boot !== name ? await readText(path.join(smartDir, boot)) : null);
     let smart: SmartInfo | null = null;
     if (smartText) {
       const c = smartCache.get(name);
@@ -141,7 +168,7 @@ async function readEmhttp() {
     }
     const serial = (d.id ?? '').split('_').pop() ?? '';
     const transport = d.transport ?? '';
-    const kind = name === 'flash' ? 'flash' : transport === 'nvme' ? 'nvme' : d.rotational === '1' ? 'hdd' : 'ssd';
+    const kind = d.type === 'Flash' || (name === 'flash' && d.type !== 'Boot') ? 'flash' : transport === 'nvme' ? 'nvme' : d.rotational === '1' ? 'hdd' : 'ssd';
     const tempNum = Number(d.temp);
     let temp: number | null = Number.isFinite(tempNum) ? tempNum : null;
     if (temp === null && kind === 'nvme') temp = sensors.find((s) => s.kind === 'nvme' && s.device && serial.includes(s.device) && /Composite/.test(s.label))?.value ?? null;
@@ -154,7 +181,7 @@ async function readEmhttp() {
       reads: Number(d.numReads) || 0, writes: Number(d.numWrites) || 0, errors: Number(d.numErrors) || 0,
       fs: d.fsType || null, fsStatus: d.fsStatus || null, fsSize: kb(d.fsSize), fsFree: kb(d.fsFree), fsUsed: kb(d.fsUsed), fsProfile: d.fsProfile || null,
       warnPct: d.warning ? Number(d.warning) : null, critPct: d.critical ? Number(d.critical) : null,
-      pool: d.type === 'Cache' ? (name.replace(/\d+$/, '') || name) : null,
+      pool: d.type === 'Cache' ? poolName(name) : null, boot: boot !== null,
       io: io ? { read: round(io.read, 0), write: round(io.write, 0), util: round(io.util, 1) } : null,
       smart: smart ? { kind: smart.kind, health: smart.health, issues: smart.issues, powerOnHours: smart.powerOnHours, wear: smart.wear } : null,
     });

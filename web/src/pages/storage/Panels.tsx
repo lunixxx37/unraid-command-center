@@ -13,12 +13,13 @@ const TEMP_LIMITS: Record<string, [number, number]> = { hdd: [45, 55], nvme: [60
 
 export function IoChart({ disks, range, className }: { disks: Disk[]; range: Range; className?: string }) {
   const [mode, setMode] = useState<'read' | 'write'>('read');
-  const devs = useMemo(() => disks.map((d) => ({ name: d.name, device: d.device })), [disks.map((d) => d.device).join('|')]); // eslint-disable-line react-hooks/exhaustive-deps
+  const devs = useMemo(() => disks.map((d) => ({ name: d.name, device: d.device })), [disks.map((d) => `${d.name}:${d.device}`).join('|')]); // eslint-disable-line react-hooks/exhaustive-deps
   const keys = useMemo(() => devs.map((d) => `io.${d.device}.${mode}`), [devs, mode]);
   const extract = useMemo(() => (x: Record<string, { read: number; write: number }>) => Object.fromEntries(devs.map((d) => [`io.${d.device}.${mode}`, x[d.device]?.[mode]])), [devs, mode]);
   const h = useHistory(keys, range, 'diskio', extract);
   const { hidden, toggle, isolate } = useHidden();
-  const series: TsSeries[] = devs.map((d, i) => ({ key: d.device, name: d.name, data: h.data[keys[i]] ?? [], color: COLORS[i % COLORS.length], main: i === 0, area: false, hidden: hidden.has(d.device) }));
+  // keyed by name: a device can appear in more than one section of disks.ini, and ECharts rejects duplicate series ids
+  const series: TsSeries[] = devs.map((d, i) => ({ key: d.name, name: d.name, data: h.data[keys[i]] ?? [], color: COLORS[i % COLORS.length], main: i === 0, area: false, hidden: hidden.has(d.name) }));
   return (
     <Panel
       title={t('Read and write')}
@@ -38,7 +39,7 @@ export function IoChart({ disks, range, className }: { disks: Disk[]; range: Ran
         />
       }
     >
-      <Legend items={devs.map((d, i) => ({ key: d.device, name: d.name, color: COLORS[i % COLORS.length] }))} hidden={hidden} onToggle={toggle} onIsolate={(k) => isolate(k, devs.map((d) => d.device))} />
+      <Legend items={devs.map((d, i) => ({ key: d.name, name: d.name, color: COLORS[i % COLORS.length] }))} hidden={hidden} onToggle={toggle} onIsolate={(k) => isolate(k, devs.map((d) => d.name))} />
       {h.error ? (
         <ErrorState title={t('History could not be loaded')} reason={h.error} />
       ) : h.loading && !Object.keys(h.data).length ? (

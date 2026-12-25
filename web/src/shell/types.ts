@@ -33,7 +33,7 @@ export interface GpuData {
 export interface Disk {
   name: string; device: string; kind: 'hdd' | 'ssd' | 'nvme' | 'flash'; role: string; model: string; serial: string; size: number | null; status: string; color: string; spundown: boolean;
   temp: number | null; tempState: string; reads: number; writes: number; errors: number; fs: string | null; fsStatus: string | null; fsSize: number | null; fsFree: number | null; fsUsed: number | null; fsProfile: string | null;
-  warnPct: number | null; critPct: number | null; pool: string | null; io: { read: number | null; write: number | null; util: number | null } | null;
+  warnPct: number | null; critPct: number | null; pool: string | null; boot?: boolean; io: { read: number | null; write: number | null; util: number | null } | null;
   smart: { kind: string; health: 'ok' | 'warn' | 'crit' | 'unknown'; issues: string[]; powerOnHours: number | null; wear: number | null } | null;
 }
 export interface StorageData {

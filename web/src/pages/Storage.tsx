@@ -203,7 +203,7 @@ export default function Storage() {
               );
             })}
             {(groups.single.length > 0 || groups.flash.length > 0 || groups.other.length > 0) && (
-              <Panel title={[...groups.single.map(([n]) => n), ...(groups.flash.length ? ['Flash'] : [])].join(' · ')} live stale={stale} staleTs={topic.ts} className="col-span-full xl:col-span-3 2xl:col-span-5" bodyClassName="flex flex-col gap-4">
+              <Panel title={[...groups.single.map(([n]) => n), ...(groups.flash.length ? ['Flash'] : []), ...new Set(groups.other.map((d) => d.role || t('Other')))].join(' · ')} live stale={stale} staleTs={topic.ts} className="col-span-full xl:col-span-3 2xl:col-span-5" bodyClassName="flex flex-col gap-4">
                 <div className={mobile ? 'flex flex-col gap-3' : 'grid gap-3 sm:grid-cols-2 xl:grid-cols-1'}>
                   {groups.single.map(([pool, [d]]) => (
                     <div key={pool} className="flex flex-col gap-2">
