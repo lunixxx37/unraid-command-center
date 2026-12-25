@@ -31,7 +31,7 @@ COPY --from=server /src/server/dist/ /app/
 COPY --from=web /src/web/dist/ /app/web/
 LABEL org.opencontainers.image.title="Unraid Command Center" \
       org.opencontainers.image.description="Real-time monitoring and management dashboard for Unraid servers" \
-      org.opencontainers.image.version="0.2.0" \
+      org.opencontainers.image.version="0.2.1" \
       org.opencontainers.image.licenses="MIT" \
       org.opencontainers.image.source="https://github.com/lunixxx37/unraid-command-center"
 EXPOSE 8765

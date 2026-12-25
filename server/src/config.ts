@@ -66,7 +66,7 @@ export const config = {
   selfContainers: env('CC_SELF', 'cc-app,cc-agent,cc-socket-proxy,cc-init').split(','),
   /** Containers that require typing the name before stop/restart (regex, case-insensitive). */
   protectedPattern: new RegExp(env('CC_PROTECTED', 'adguard|pihole|pi-hole|unbound|nginx-proxy|nginxproxymanager|swag|traefik|caddy|vaultwarden|bitwarden|wireguard|tailscale'), 'i'),
-  version: '0.2.0',
+  version: '0.2.1',
 };
 
 export type Config = typeof config;

@@ -5,6 +5,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.2.1] – 2026-12-25
+
 ### Fixed
 
 - Storage page: on servers that boot from an internal pool, the page crashed with "id duplicates: …" because Unraid lists each boot device twice in `disks.ini`, as a pool member and as the boot device ([#9](https://github.com/lunixxx37/unraid-command-center/issues/9)). Each device now appears once, with a "Boot" tag; device counts, combined disk I/O and disk alerts no longer count it twice. A pool used only for booting shows the usage of the boot partition, and an internal boot device is no longer described as a USB flash drive.
@@ -92,6 +94,7 @@ First public beta.
 - Per-share disk usage, alert muting and deleting custom rules are not implemented.
 - Containers on the host network cannot be separated from host traffic.
 
-[Unreleased]: https://github.com/lunixxx37/unraid-command-center/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/lunixxx37/unraid-command-center/compare/v0.2.1...HEAD
+[0.2.1]: https://github.com/lunixxx37/unraid-command-center/compare/v0.2.0...v0.2.1
 [0.2.0]: https://github.com/lunixxx37/unraid-command-center/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/lunixxx37/unraid-command-center/releases/tag/v0.1.0
