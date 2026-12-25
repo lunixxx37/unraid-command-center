@@ -23,6 +23,10 @@ Hardware, storage, network traffic, Docker containers, VMs, logs, Geo-IP access 
 
 </div>
 
+https://github.com/user-attachments/assets/26ac2408-dc13-4a52-a991-3b803bca89e3
+
+<p align="center"><sub>45-second tour, recorded live on a real Unraid server (personal names and addresses are masked).</sub></p>
+
 > [!NOTE]
 > **Status: beta (0.x).** The Command Center runs daily on the author's Unraid 7.3 server and is tested against real data, but it has not yet been tested on a wide range of hardware. Please report what does not work on yours.
 
@@ -159,16 +163,19 @@ Why three containers? Mounting the host's `/proc` lets a root process read other
 - [x] English and German UI
 - [x] Container images on GitHub Container Registry
 - [x] Screenshot gallery
+- [x] Public demo video
 - [x] Custom Dashboard: own dashboards with templates, themes, device layouts, presentation mode and JSON import/export
+- [ ] Demo mode with generated sample data, to try the dashboard without an Unraid server
+- [ ] Mask secrets such as access tokens and API keys in collected log lines
 - [ ] Custom Dashboard: drag widgets between sections (today: "Move to section…")
 - [ ] Custom Dashboard: collectors for GPU video memory, GPU power and GPU fan speed (the widgets exist and show "not collected")
 - [ ] Custom Dashboard: share dashboards between users of one installation
 - [ ] Custom Dashboard: "Show as table" for charts, better touch editing
-- [ ] Public demo video
 - [ ] Host telemetry for NVIDIA (nvidia-smi) and AMD GPUs
 - [ ] Per-share disk usage
 - [ ] Alert muting ("silence for 1 h") and deletion of custom rules
 - [ ] Unraid Community Applications listing (single-container variant)
+- [ ] Testing on more hardware: AMD CPUs, several pools, other GPUs (help wanted)
 - [ ] More languages (contributions welcome)
 
 ## Contributing
